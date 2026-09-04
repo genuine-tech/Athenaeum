@@ -1,0 +1,110 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServiceClient } from '@/lib/supabase/server';
+import { embedText } from '@/lib/ai/gemini';
+
+// F-05: Semantic Search
+// POST — Embed query → pgvector similarity search → ranked results
+export async function POST(request: NextRequest) {
+  const supabase = createServiceClient();
+
+  try {
+    const { query, subject_id } = await request.json();
+
+    if (!query || query.trim().length < 3) {
+      return NextResponse.json({ error: 'Query must be at least 3 characters' }, { status: 400 });
+    }
+
+    let results;
+
+    try {
+      // Semantic search via embeddings
+      const queryEmbedding = await embedText(query);
+
+      const { data, error } = await supabase.rpc('match_resource_chunks', {
+        query_embedding: queryEmbedding,
+        match_threshold: 0.3,
+        match_count: 20,
+        filter_subject_id: subject_id || null,
+      });
+
+      if (error) throw error;
+
+      // Group chunks by resource and get full resource data
+      const resourceIds = [...new Set((data || []).map((d: { resource_id: string }) => d.resource_id))];
+      
+      if (resourceIds.length > 0) {
+        const { data: resources } = await supabase
+          .from('resources')
+          .select(`
+            *,
+            subjects(id, name, code),
+            profiles!uploader_id(id, full_name, role)
+          `)
+          .in('id', resourceIds)
+          .eq('status', 'ready');
+
+        // Merge similarity scores
+        results = (resources || []).map(resource => {
+          const matchingChunks = (data || []).filter(
+            (d: { resource_id: string }) => d.resource_id === resource.id
+          );
+          const maxSimilarity = Math.max(
+            ...matchingChunks.map((c: { similarity: number }) => c.similarity)
+          );
+          return { ...resource, similarity: maxSimilarity };
+        }).sort((a: { similarity: number }, b: { similarity: number }) => b.similarity - a.similarity);
+      } else {
+        results = [];
+      }
+
+    } catch (aiError) {
+      console.error('Semantic search failed, falling back to keyword:', aiError);
+      
+      // Keyword fallback (§22)
+      let keywordQuery = supabase
+        .from('resources')
+        .select(`
+          *,
+          subjects(id, name, code),
+          profiles!uploader_id(id, full_name, role)
+        `)
+        .eq('status', 'ready')
+        .or(`title.ilike.%${query}%,ai_summary.ilike.%${query}%,ai_tags.cs.{${query}}`);
+
+      if (subject_id) {
+        keywordQuery = keywordQuery.eq('subject_id', subject_id);
+      }
+
+      const { data: keywordResults } = await keywordQuery;
+      results = keywordResults || [];
+      
+      return NextResponse.json({ 
+        results,
+        fallback: true,
+        message: 'AI semantic search unavailable — showing keyword matches',
+      });
+    }
+
+    return NextResponse.json({ results, fallback: false });
+
+  } catch (error) {
+    console.error('Search error:', error);
+    return NextResponse.json({ error: 'Search failed' }, { status: 500 });
+  }
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const query = searchParams.get('q') || searchParams.get('query') || '';
+  const subject_id = searchParams.get('subject_id') || undefined;
+
+  // Create a synthetic POST request
+  const postReq = new NextRequest(request.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, subject_id }),
+  });
+
+  return POST(postReq);
+}
+

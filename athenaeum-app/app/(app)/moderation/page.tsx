@@ -1,0 +1,328 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { 
+  ShieldCheck, 
+  CheckCircle2, 
+  XCircle, 
+  Clock, 
+  AlertTriangle, 
+  Archive, 
+  Search, 
+  ExternalLink, 
+  FileText,
+  Loader2,
+  RefreshCw,
+  User,
+  BookOpen
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/components/providers/AuthProvider';
+
+interface ModerationResource {
+  id: string;
+  title: string;
+  resource_type: string;
+  status: string;
+  ai_confidence: number | null;
+  ai_tags: string[] | null;
+  created_at: string;
+  subjects: { id: string; name: string } | null;
+  profiles: { id: string; full_name: string; role: string } | null;
+}
+
+export default function ModerationPage() {
+  const [resources, setResources] = useState<ModerationResource[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'pending' | 'review' | 'all'>('pending');
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const { user, profile, loading: authLoading, switchRole } = useAuth();
+  const router = useRouter();
+  const supabase = createClient();
+
+  // Do not redirect away — allow testing and viewing with a helpful role switch banner
+
+  useEffect(() => {
+    fetchQueue();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  const fetchQueue = async () => {
+    setLoading(true);
+    try {
+      let query = supabase
+        .from('resources')
+        .select(`
+          id,
+          title,
+          resource_type,
+          status,
+          ai_confidence,
+          ai_tags,
+          created_at,
+          subjects (id, name),
+          profiles!uploader_id (id, full_name, role)
+        `)
+        .order('created_at', { ascending: false });
+
+      if (activeTab === 'pending') {
+        query = query.eq('status', 'pending_approval');
+      } else if (activeTab === 'review') {
+        query = query.eq('status', 'needs_review');
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      setResources(data as unknown as ModerationResource[] || []);
+    } catch (err) {
+      console.error('Fetch queue error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDecision = async (id: string, decision: 'approve' | 'reject' | 'archive') => {
+    if (!user) return;
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/resources/${id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decision,
+          reviewer_id: user.id,
+        }),
+      });
+
+      if (res.ok) {
+        setResources(prev => prev.filter(r => r.id !== id));
+      }
+    } catch (err) {
+      console.error('Decision error:', err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6 pb-20">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div 
+            className="w-11 h-11 rounded-2xl flex items-center justify-center text-white flex-shrink-0"
+            style={{
+              background: 'linear-gradient(135deg, #EA580C 0%, #D97706 100%)',
+              boxShadow: '0 4px 16px rgba(234, 88, 12, 0.4)',
+            }}
+          >
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+              Faculty Moderation Queue
+              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                Institutional Governance
+              </span>
+            </h1>
+            <p className="text-xs text-slate-400">
+              Review and approve student submissions before publishing to the institutional knowledge vault
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={fetchQueue}
+            className="btn-glass-secondary px-3 py-2 text-xs flex items-center gap-1.5"
+            title="Refresh queue"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Role Alert Banner if viewing as Student */}
+      {profile?.role === 'student' && (
+        <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-amber-400 flex-shrink-0" />
+            <div>
+              <p className="text-xs font-bold text-amber-200">Faculty Role Required for Moderation Actions (F-14)</p>
+              <p className="text-[11px] text-slate-300">You are currently in Student Perspective. Switch to Faculty Perspective to approve, reject, or archive resources.</p>
+            </div>
+          </div>
+          <button
+            onClick={() => switchRole('faculty')}
+            className="btn-glass-primary px-4 py-1.5 text-xs font-bold whitespace-nowrap"
+          >
+            Switch to Faculty Perspective
+          </button>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex items-center p-1 rounded-2xl bg-slate-900/80 border border-white/10 w-fit">
+        <button
+          onClick={() => setActiveTab('pending')}
+          className={`px-4 py-2 text-xs font-medium rounded-xl transition-all flex items-center gap-1.5 ${
+            activeTab === 'pending'
+              ? 'bg-orange-600 text-white font-bold shadow-md shadow-orange-600/30'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" />
+          <span>Pending Student Uploads</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('review')}
+          className={`px-4 py-2 text-xs font-medium rounded-xl transition-all flex items-center gap-1.5 ${
+            activeTab === 'review'
+              ? 'bg-orange-600 text-white font-bold shadow-md shadow-orange-600/30'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          <span>Needs AI Review</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('all')}
+          className={`px-4 py-2 text-xs font-medium rounded-xl transition-all ${
+            activeTab === 'all'
+              ? 'bg-orange-600 text-white font-bold shadow-md shadow-orange-600/30'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          All Resources
+        </button>
+      </div>
+
+      {/* Queue Table */}
+      <div className="glass-panel overflow-hidden">
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <Loader2 className="w-8 h-8 text-orange-400 animate-spin mb-2" />
+            <span className="text-xs font-mono text-slate-400">Loading moderation records...</span>
+          </div>
+        ) : resources.length === 0 ? (
+          <div className="text-center py-20 px-6">
+            <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-3 opacity-80" />
+            <h3 className="text-base font-bold text-white mb-1">Queue is Clear!</h3>
+            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              No submissions currently require faculty verification in this tab. All uploaded academic content is up to date.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-white/10 bg-slate-900/50 text-slate-400 font-mono uppercase text-[11px]">
+                  <th className="p-4 pl-6">Resource Title</th>
+                  <th className="p-4">Subject</th>
+                  <th className="p-4">Uploader</th>
+                  <th className="p-4">AI Confidence</th>
+                  <th className="p-4">Status</th>
+                  <th className="p-4 pr-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {resources.map((res) => (
+                  <tr key={res.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="p-4 pl-6">
+                      <div className="font-semibold text-white max-w-xs truncate">
+                        {res.title}
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 capitalize">
+                          {res.resource_type.replace('_', ' ')}
+                        </span>
+                        {res.ai_tags && res.ai_tags.slice(0, 2).map((t, idx) => (
+                          <span key={idx} className="text-[10px] text-slate-400 font-mono">
+                            #{t}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+
+                    <td className="p-4 text-slate-300">
+                      {res.subjects?.name || 'General'}
+                    </td>
+
+                    <td className="p-4 text-slate-300">
+                      <div>{res.profiles?.full_name || 'Student'}</div>
+                      <span className="text-[10px] font-mono text-slate-500 capitalize">
+                        {res.profiles?.role || 'student'}
+                      </span>
+                    </td>
+
+                    <td className="p-4">
+                      {res.ai_confidence ? (
+                        <div className="flex items-center gap-1.5 font-mono text-slate-300">
+                          <div 
+                            className="w-2 h-2 rounded-full"
+                            style={{
+                              backgroundColor: res.ai_confidence > 0.8 ? '#10B981' : res.ai_confidence > 0.5 ? '#F59E0B' : '#EF4444'
+                            }}
+                          />
+                          <span>{Math.round(res.ai_confidence * 100)}%</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-500 font-mono">—</span>
+                      )}
+                    </td>
+
+                    <td className="p-4">
+                      <span className={`text-[10px] font-mono px-2.5 py-1 rounded-full border ${
+                        res.status === 'ready'
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                          : res.status === 'pending_approval'
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                          : res.status === 'needs_review'
+                          ? 'bg-orange-500/20 text-orange-300 border-orange-500/30'
+                          : 'bg-slate-700/50 text-slate-300 border-slate-600'
+                      }`}>
+                        {res.status.replace('_', ' ')}
+                      </span>
+                    </td>
+
+                    <td className="p-4 pr-6 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <Link
+                          href={`/resources/${res.id}`}
+                          className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-white/10 hover:border-orange-500/30 transition-all"
+                          title="Inspect resource"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+
+                        <button
+                          disabled={actionLoading === res.id}
+                          onClick={() => handleDecision(res.id, 'approve')}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1 transition-all disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                        </button>
+
+                        <button
+                          disabled={actionLoading === res.id}
+                          onClick={() => handleDecision(res.id, 'reject')}
+                          className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 transition-all disabled:opacity-50"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Reject
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

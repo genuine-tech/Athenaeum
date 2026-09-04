@@ -1,0 +1,122 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServiceClient } from '@/lib/supabase/server';
+
+// F-02: Resource Upload
+// POST — Upload file to Storage, insert resources row (status=processing)
+export async function POST(request: NextRequest) {
+  const supabase = createServiceClient();
+
+  try {
+    // Verify auth
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const formData = await request.formData();
+    const file = formData.get('file') as File;
+    const title = formData.get('title') as string;
+    const subjectId = formData.get('subject_id') as string;
+    const supersedesResourceId = formData.get('supersedes_resource_id') as string | null;
+
+    if (!file || !title) {
+      return NextResponse.json({ error: 'File and title are required' }, { status: 400 });
+    }
+
+    // Validate file type (§35)
+    const allowedTypes = [
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'image/png',
+      'image/jpeg',
+    ];
+    
+    if (!allowedTypes.includes(file.type)) {
+      return NextResponse.json({ error: 'Unsupported file type. Allowed: PDF, DOCX, PPTX, PNG, JPG' }, { status: 415 });
+    }
+
+    // Validate file size (25MB cap)
+    if (file.size > 25 * 1024 * 1024) {
+      return NextResponse.json({ error: 'File too large. Maximum size: 25MB' }, { status: 413 });
+    }
+
+    // Upload to Supabase Storage
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
+    
+    const arrayBuffer = await file.arrayBuffer();
+    const { error: uploadError } = await supabase.storage
+      .from('resources')
+      .upload(fileName, arrayBuffer, {
+        contentType: file.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('Storage upload error:', uploadError);
+      return NextResponse.json({ error: 'Failed to upload file' }, { status: 500 });
+    }
+
+    // Get public URL
+    const { data: { publicUrl } } = supabase.storage
+      .from('resources')
+      .getPublicUrl(fileName);
+
+    // Get user profile for role-based status
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    // Insert resource row
+    const { data: resource, error: insertError } = await supabase
+      .from('resources')
+      .insert({
+        uploader_id: user.id,
+        subject_id: subjectId || null,
+        title,
+        file_url: publicUrl,
+        file_type: file.type,
+        status: 'processing',
+        supersedes_resource_id: supersedesResourceId || null,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error('Insert error:', insertError);
+      return NextResponse.json({ error: 'Failed to save resource' }, { status: 500 });
+    }
+
+    // Trigger async processing (F-03)
+    // In production, this would be a background job. For the hackathon, we call the process endpoint.
+    const processUrl = new URL(`/api/resources/${resource.id}/process`, request.url);
+    fetch(processUrl.toString(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-service-key': process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+      },
+      body: JSON.stringify({ 
+        uploaderRole: profile?.role || 'student',
+      }),
+    }).catch(err => console.error('Process trigger error:', err));
+
+    return NextResponse.json({ 
+      resource,
+      message: 'Upload successful. AI classification in progress...' 
+    }, { status: 201 });
+
+  } catch (error) {
+    console.error('Upload error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

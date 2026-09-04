@@ -1,0 +1,49 @@
+# dependencies
+node_modules/
+*/node_modules/
+.pnp
+.pnp.js
+
+# Next.js build output
+.next/
+*/.next/
+out/
+*/out/
+build/
+*/build/
+dist/
+*/dist/
+
+# Environment files
+.env
+.env*.local
+.env.production
+.env.staging
+*/.env
+*/.env*.local
+*/.env.production
+*/.env.staging
+!.env.example
+!*/.env.example
+
+# Logs and debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.log
+
+# Vercel
+.vercel/
+*/.vercel/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+*/next-env.d.ts
+
+# OS files
+.DS_Store
+Thumbs.db
+*.pem
