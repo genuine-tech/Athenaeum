@@ -1,0 +1,190 @@
+.page {
+  width: min(1100px, 89%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 9%;
+  padding: 50px 0;
+  color: var(--ink);
+}
+.art {
+  text-align: center;
+  padding-bottom: 32px;
+  border-right: 1px solid var(--line);
+  padding-right: 9%;
+}
+.art img {
+  width: 100%;
+  mask-image: radial-gradient(ellipse, black 54%, transparent 74%);
+}
+:global([data-theme="light"]) .art img {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: multiply;
+}
+.art p,
+.eyebrow {
+  font:
+    600 11px/1.5 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.eyebrow:before {
+  content: "";
+  width: 32px;
+  height: 1px;
+  background: currentColor;
+}
+.art h2,
+.account h1 {
+  font: normal clamp(38px, 4.2vw, 62px)/1.1 var(--display-font);
+  letter-spacing: -0.05em;
+  margin: 14px 0;
+}
+.art h2 {
+  font-size: clamp(30px, 3.3vw, 47px);
+}
+.art em {
+  color: var(--accent);
+}
+.account {
+  width: min(100%, 430px);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.account h1 + p,
+.switch {
+  color: var(--muted);
+}
+.fields {
+  display: grid;
+  gap: 20px;
+  margin: 28px 0 20px;
+  min-width: 0;
+}
+.account label,
+.roles legend {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+.account input:not([type="radio"]) {
+  width: 100%;
+  height: 50px;
+  display: block;
+  margin-top: 7px;
+  border: 1px solid color-mix(in srgb, var(--line), var(--ink) 13%);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  padding: 0 14px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+}
+.account input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+.account button,
+.roles label {
+  cursor: pointer;
+}
+.account button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.account svg {
+  width: 19px;
+  height: 19px;
+}
+.password {
+  position: relative;
+}
+.account .password input:not([type="radio"]) {
+  padding-right: 50px;
+}
+.password button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.roles {
+  display: flex;
+  gap: 12px;
+}
+.roles legend {
+  margin-bottom: 8px;
+}
+.roles label,
+.submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  border-radius: var(--control-radius);
+}
+.roles label {
+  flex: 1;
+  border: 1px solid var(--line);
+  text-transform: capitalize;
+}
+.roles input {
+  accent-color: var(--accent);
+}
+.roles label:has(:checked) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.submit {
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 750;
+}
+.submit:hover {
+  background: #ffb780;
+}
+.switch {
+  text-align: center;
+  font-size: 14px;
+}
+.switch button {
+  color: var(--accent);
+  font-weight: 700;
+  padding: 8px 3px;
+}
+.switch button:hover {
+  text-decoration: underline;
+}
+.error {
+  color: var(--danger);
+}
+@media (max-width: 800px) {
+  .art {
+    display: none;
+  }
+  .page {
+    grid-template-columns: 1fr;
+    margin: 0 auto;
+    padding: clamp(36px, 8vh, 75px) 0;
+  }
+  .account {
+    margin: auto;
+  }
+  .account h1 {
+    font-size: clamp(37px, 9vw, 52px);
+  }
+}

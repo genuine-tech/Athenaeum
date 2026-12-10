@@ -1,10 +1,10 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
 
-interface Profile {
+export interface Profile {
   id: string;
   full_name: string | null;
   role: 'student' | 'faculty' | 'admin';
@@ -12,78 +12,124 @@ interface Profile {
   semester: number | null;
 }
 
+export type ProfileEdits = Partial<Pick<Profile, 'full_name' | 'department' | 'semester'>>;
+export type ProfileRecoveryState = 'loading' | 'missing' | 'error' | 'timeout';
+type ProfileState = 'checking' | 'signed-out' | 'ready' | ProfileRecoveryState;
+
+const profileRequestTimeout = 12_000;
+
+interface SignOutResult {
+  error: string | null;
+  signedOut: boolean;
+}
+
 interface AuthContextType {
   user: User | null;
   profile: Profile | null;
+  profileState: ProfileState;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName: string, role: 'student' | 'faculty') => Promise<{ error: string | null }>;
-  signOut: () => Promise<void>;
+  signUp: (email: string, password: string, fullName: string, role: 'student' | 'faculty') => Promise<{ error: string | null; needsConfirmation?: boolean }>;
+  signOut: () => Promise<SignOutResult>;
+  signOutCurrentDevice: () => Promise<SignOutResult>;
   switchRole: (newRole: 'student' | 'faculty') => Promise<void>;
+  updateProfile: (changes: ProfileEdits) => Promise<{ error: string | null }>;
+  retryProfile: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   profile: null,
+  profileState: 'checking',
   loading: true,
   signIn: async () => ({ error: null }),
   signUp: async () => ({ error: null }),
-  signOut: async () => {},
+  signOut: async () => ({ error: 'Sign-out is unavailable.', signedOut: false }),
+  signOutCurrentDevice: async () => ({ error: 'Sign-out is unavailable.', signedOut: false }),
   switchRole: async () => {},
+  updateProfile: async () => ({ error: 'Sign in to update your profile.' }),
+  retryProfile: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [profileState, setProfileState] = useState<ProfileState>('checking');
+  const activeUserId = useRef<string | null | undefined>(undefined);
+  const profileRequest = useRef<AbortController | null>(null);
   const supabase = createClient();
 
-  useEffect(() => {
-    // Get initial session
-    const getSession = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          await fetchProfile(session.user.id);
-        }
-      } catch {
-        // Supabase not configured yet — silently handle
-      }
-      setLoading(false);
-    };
+  const loadProfile = useCallback(async (userId: string) => {
+    if (activeUserId.current !== userId || profileRequest.current) return;
+    const controller = new AbortController();
+    profileRequest.current = controller;
+    setProfileState('loading');
 
-    getSession();
+    const timeout = setTimeout(() => {
+      if (profileRequest.current !== controller) return;
+      profileRequest.current = null;
+      controller.abort();
+      setProfileState('timeout');
+    }, profileRequestTimeout);
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          await fetchProfile(session.user.id);
-        } else {
-          setProfile(null);
-        }
-        setLoading(false);
-      }
-    );
-
-    return () => subscription.unsubscribe();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const fetchProfile = async (userId: string) => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', userId)
-        .single();
-      setProfile(data as Profile | null);
+        .abortSignal(controller.signal)
+        .maybeSingle();
+      if (profileRequest.current !== controller) return;
+
+      setProfile(error ? null : (data as Profile | null));
+      setProfileState(error ? 'error' : data ? 'ready' : 'missing');
     } catch {
-      // Profile might not exist yet
+      if (profileRequest.current === controller) setProfileState('error');
+    } finally {
+      clearTimeout(timeout);
+      if (profileRequest.current === controller) profileRequest.current = null;
     }
-  };
+  }, [supabase]);
+
+  useEffect(() => {
+    let pendingLookup: ReturnType<typeof setTimeout> | undefined;
+
+    function cancelLookup() {
+      clearTimeout(pendingLookup);
+      profileRequest.current?.abort();
+      profileRequest.current = null;
+    }
+
+    // The subscription also emits the initial session on mount.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        const nextUser = session?.user ?? null;
+        const userId = nextUser?.id ?? null;
+        setUser(nextUser);
+        if (userId === activeUserId.current) return;
+
+        activeUserId.current = userId;
+        cancelLookup();
+        setProfile(null);
+        setProfileState(userId ? 'loading' : 'signed-out');
+        if (!userId) return;
+
+        // Start the profile lookup after Supabase's auth callback has returned.
+        pendingLookup = setTimeout(() => void loadProfile(userId), 0);
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+      activeUserId.current = undefined;
+      cancelLookup();
+    };
+  }, [loadProfile, supabase]);
+
+  function retryProfile() {
+    const userId = activeUserId.current;
+    if (userId) void loadProfile(userId);
+  }
 
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -131,10 +177,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    setUser(null);
-    setProfile(null);
+  const endSession = async (scope: 'global' | 'local'): Promise<SignOutResult> => {
+    const message = 'The server could not confirm sign-out.';
+    try {
+      const { error } = await supabase.auth.signOut({ scope });
+      if (!error) return { error: null, signedOut: true };
+
+      // Supabase may clear the device session even if the server request fails.
+      const session = await supabase.auth.getSession();
+      return { error: message, signedOut: !session.error && !session.data.session };
+    } catch {
+      return { error: message, signedOut: false };
+    }
   };
 
   const switchRole = async (newRole: 'student' | 'faculty') => {
@@ -160,8 +214,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateProfile = async (changes: ProfileEdits) => {
+    if (!user) return { error: 'Sign in to update your profile.' };
+
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update(changes)
+        .eq('id', user.id)
+        .select('full_name, department, semester')
+        .maybeSingle();
+
+      if (!error && data) {
+        setProfile((current) => current?.id === user.id ? { ...current, ...data } : current);
+        return { error: null };
+      }
+    } catch {
+      // The editor keeps the draft available for retry.
+    }
+
+    return { error: 'Your profile could not be saved. Try again.' };
+  };
+
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signUp, signOut, switchRole }}>
+    <AuthContext.Provider value={{
+      user, profile, profileState, signIn, signUp, switchRole, updateProfile, retryProfile,
+      loading: profileState === 'checking' || profileState === 'loading',
+      signOut: () => endSession('global'),
+      signOutCurrentDevice: () => endSession('local'),
+    }}>
       {children}
     </AuthContext.Provider>
   );

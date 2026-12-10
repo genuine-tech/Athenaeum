@@ -13,13 +13,15 @@
 }
 
 :root {
-  --background: #040711;
-  --foreground: #F8FAFC;
+  --bg:#0b101b; --ink:#faf4e8; --muted:#b5becd; --accent:#ff9856; --line:#303744; --panel:#121a28;
+  --background:var(--bg); --foreground:var(--ink); --display-font:Georgia,serif;
+  --action:#ff9856; --action-ink:#201406; --danger:#ffaaa6; --control-radius:10px;
+  color-scheme:dark; scroll-padding-top:90px;
 }
 
 [data-theme="light"] {
-  --background: #F1F5F9;
-  --foreground: #0F172A;
+  --bg:#faf6ed; --ink:#19212f; --muted:#505969; --accent:#a9430c; --line:#d8d2c7; --panel:#fffdf8;
+  --danger:#a32121; color-scheme:light;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -280,18 +282,6 @@ body {
    LIGHT MODE TINTED CRYSTAL ARCHITECTURE
 ══════════════════════════════════════════════════════════════════ */
 
-[data-theme="light"] body {
-  background-color: #F1F5F9;
-  background-image:
-    radial-gradient(at 5% 5%,    rgba(234, 88,  12, 0.22) 0px, transparent 50%),
-    radial-gradient(at 95% 5%,   rgba(124, 58, 237, 0.18) 0px, transparent 50%),
-    radial-gradient(at 50% 50%,  rgba(217, 119,  6, 0.15) 0px, transparent 50%),
-    radial-gradient(at 95% 95%,  rgba(234, 88,  12, 0.20) 0px, transparent 50%),
-    radial-gradient(at 5% 95%,   rgba(14, 165, 233, 0.18) 0px, transparent 50%);
-  background-attachment: fixed;
-  color: #0F172A;
-}
-
 [data-theme="light"] .glass-panel {
   background: rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(3px) saturate(170%);
@@ -481,3 +471,37 @@ body {
     animation: none;
   }
 }
+
+/* Shared controls and workspace surfaces */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.workspace h1 {
+  font-family: var(--display-font);
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  font-weight: 400;
+  letter-spacing: -.04em;
+  line-height: 1.14;
+}
+.workspace :is(.glass-panel, .glass-luxury-card) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: 0 5px 20px #0000000a;
+  backdrop-filter: none;
+}
+.workspace :is(.glass-input, .glass-select, .btn-glass-secondary) {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: var(--control-radius);
+}
+.workspace .btn-glass-primary {
+  background: var(--action);
+  color: var(--action-ink);
+  border-radius: var(--control-radius);
+  box-shadow: none;
+}
+[data-theme="light"] .workspace :is(.text-slate-400,.text-slate-500,.text-slate-300,.text-slate-200) {color:var(--muted)}
+.workspace .glass-input::placeholder { color: var(--muted); opacity: .9; }
