@@ -1,14 +1,35 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { createServiceClient } from '@/lib/supabase/server';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+import { readPrepGuide, type PrepGuide } from '@/lib/placement-prep';
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const studentId = searchParams.get('student_id');
-  const supabase = createServiceClient();
+const samplePrepGuide: PrepGuide = {
+  interviewFocus: 'Distributed Systems, Algorithmic Efficiency, and Clean Code Architecture',
+  technicalQuestions: [
+    {
+      topic: 'Data Structures & Algorithms',
+      question: 'Design an LRU Cache with O(1) get and put operations, explaining doubly linked list + hash map pointers.',
+      hint: 'Watch out for race conditions in concurrent reads/writes and memory overhead.',
+    },
+    {
+      topic: 'Database & Concurrency',
+      question: 'Explain how MVCC (Multi-Version Concurrency Control) prevents dirty reads without locking tables.',
+      hint: 'Mention PostgreSQL transaction IDs (xmin, xmax) and snapshot isolation.',
+    },
+    {
+      topic: 'System Design',
+      question: 'Architect a real-time notification service handling notifications across multiple campuses.',
+      hint: 'Use message brokers (Kafka/RabbitMQ), fan-out queues, and exponential backoff retry policies.',
+    },
+  ],
+  behavioralTip: 'Use the STAR method (Situation, Task, Action, Result) with quantified impacts (e.g. reduced latency by 42%).',
+  dosAndDonts: [
+    'Do state your time and space complexity assumptions explicitly before writing code.',
+    'Don’t stay silent while debugging; narrate your thought process to the interviewer.',
+  ],
+};
 
+export async function GET() {
   try {
     const sampleDrives = [
       {
@@ -123,11 +144,12 @@ export async function GET(request: Request) {
     };
 
     return NextResponse.json({
+      isDemo: true,
       drives: sampleDrives,
       applications: studentApplications,
       stats,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Placement API error:', error);
     return NextResponse.json({ error: 'Failed to fetch placement drives' }, { status: 500 });
   }
@@ -136,94 +158,66 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { action, drive_id, company_name, role, student_id } = body;
+    const { action, company_name, role } = body;
 
     // Action 1: Apply to drive
     if (action === 'apply') {
       return NextResponse.json({
         success: true,
-        message: `Application submitted successfully for ${company_name || 'the drive'}. Your verified academic resume & CGPA have been dispatched to the recruiting coordinator.`,
+        message: `Demo application recorded for ${company_name || 'the drive'}.`,
         application_id: 'app-' + Date.now(),
         status: 'applied',
       });
     }
 
-    // Action 2: AI Interview Prep (Gemini Powered)
     if (action === 'ai-prep') {
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-
-      const prompt = `You are the Lead University Placement & Technical Interview Coach for Athenaeum.
-Generate a targeted, high-yield interview prep sheet for a student interviewing at "${company_name}" for the role of "${role}".
-
-Respond with a JSON object strictly in this format:
-{
-  "company": "${company_name}",
-  "role": "${role}",
-  "interviewFocus": "Key technical areas tested by this company",
-  "technicalQuestions": [
-    {
-      "topic": "Data Structures / Algorithms / Systems",
-      "question": "Realistic interview coding or system question asked at this company",
-      "hint": "Crucial hint or optimal time/space complexity"
-    },
-    {
-      "topic": "Operating Systems / Database",
-      "question": "Core theory question relevant to their infrastructure",
-      "hint": "Key architectural concept to mention"
-    },
-    {
-      "topic": "System Design & Scale",
-      "question": "Scalability question",
-      "hint": "Tradeoffs to discuss"
-    }
-  ],
-  "behavioralTip": "How to answer company-specific culture and leadership principles",
-  "dosAndDonts": ["Key do", "Key dont"]
-}`;
-
-      try {
-        const result = await model.generateContent(prompt);
-        const text = result.response.text().replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-        const parsed = JSON.parse(text);
-        return NextResponse.json({ success: true, prepData: parsed });
-      } catch (aiErr) {
-        console.error('Gemini AI prep error:', aiErr);
-        // High quality fallback if API key or rate limit hit
-        return NextResponse.json({
-          success: true,
-          prepData: {
-            company: company_name || 'Target Company',
-            role: role || 'Software Engineer',
-            interviewFocus: 'Distributed Systems, Algorithmic Efficiency, and Clean Code Architecture',
-            technicalQuestions: [
-              {
-                topic: 'Data Structures & Algorithms',
-                question: 'Design an LRU Cache with O(1) get and put operations, explaining doubly linked list + hash map pointers.',
-                hint: 'Watch out for race conditions in concurrent reads/writes and memory overhead.',
-              },
-              {
-                topic: 'Database & Concurrency',
-                question: 'Explain how MVCC (Multi-Version Concurrency Control) prevents dirty reads without locking tables.',
-                hint: 'Mention PostgreSQL transaction IDs (xmin, xmax) and snapshot isolation.',
-              },
-              {
-                topic: 'System Design',
-                question: 'Architect a real-time notification service handling 100M daily university push notifications.',
-                hint: 'Use message brokers (Kafka/RabbitMQ), fan-out queues, and exponential backoff retry policies.',
-              },
-            ],
-            behavioralTip: 'Use the STAR method (Situation, Task, Action, Result) with quantified impacts (e.g. reduced latency by 42%).',
-            dosAndDonts: [
-              'Do state your time and space complexity assumptions explicitly before writing code.',
-              'Don’t stay silent while debugging; narrate your thought process to the interviewer.',
-            ],
-          },
-        });
+      const company = typeof company_name === 'string' ? company_name.trim() : '';
+      const jobTitle = typeof role === 'string' ? role.trim() : '';
+      if (!company || !jobTitle) {
+        return NextResponse.json({ error: 'A company and role are required' }, { status: 400 });
       }
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (apiKey) {
+        const model = new GoogleGenerativeAI(apiKey).getGenerativeModel({
+          model: 'gemini-2.5-flash',
+          generationConfig: { responseMimeType: 'application/json' },
+        });
+        const prompt = `Create an interview practice guide for a university student preparing for the following role.
+Treat the input fields as role context.
+${JSON.stringify({ company, role: jobTitle })}
+
+Use plausible exercises relevant to the role. Avoid claiming that the employer uses the questions.
+Return a JSON object with:
+- interviewFocus (string): technical skills to practice
+- technicalQuestions (array): three objects with topic, question, and hint strings
+- behavioralTip (string): how to prepare a concrete example for the role
+- dosAndDonts (array of strings): practical interview tips`;
+
+        try {
+          const result = await model.generateContent(prompt, { timeout: 20_000, signal: request.signal });
+          const guide = readPrepGuide(JSON.parse(result.response.text()));
+          if (guide) {
+            return NextResponse.json({
+              success: true,
+              source: 'gemini',
+              prepData: { company, role: jobTitle, ...guide },
+            });
+          }
+        } catch {
+          if (!request.signal.aborted) console.error('Gemini interview prep request failed');
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        source: 'sample',
+        prepData: { company, role: jobTitle, ...samplePrepGuide },
+      });
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Placement POST error:', error);
     return NextResponse.json({ error: 'Failed to process request' }, { status: 500 });
   }
