@@ -1,0 +1,366 @@
+.page {
+  max-width: 1180px;
+  margin: auto;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.page :global(svg.lucide) {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.toolbar,
+.toolbar > span,
+.page button,
+.controls,
+.pending,
+.answer header,
+.sources a,
+.categories {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.page button {
+  cursor: pointer;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.page button:disabled {
+  cursor: default;
+}
+.page button:enabled:hover,
+.sources a:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.toolbar {
+  min-height: 44px;
+}
+.toolbar > span {
+  margin-right: auto;
+  font: normal 23px var(--display-font);
+  letter-spacing: -0.025em;
+}
+.toolbar svg,
+.answer header svg,
+.pending svg {
+  color: var(--accent);
+}
+.toolbar > button:last-child,
+.failure button {
+  border: 1px solid var(--line);
+}
+.welcome,
+.conversation {
+  width: min(810px, 100%);
+  margin: auto;
+}
+.welcome {
+  padding: clamp(12px, 4vh, 56px) 0 28px;
+}
+.intro {
+  text-align: center;
+}
+.mark {
+  width: 220px;
+  height: auto;
+  color: var(--accent);
+  margin: 0 auto 18px;
+}
+.intro h1 {
+  font: normal clamp(40px, 5vw, 68px)/1.08 var(--display-font);
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.intro em {
+  color: var(--accent);
+}
+.intro p {
+  margin: 16px auto 28px;
+  color: var(--muted);
+  font-size: 16px;
+}
+.composer {
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--line), var(--ink) 18%);
+  border-radius: 22px;
+  box-shadow: 0 12px 36px #0001;
+  padding: 18px 16px 13px;
+}
+.composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.composer textarea {
+  display: block;
+  width: 100%;
+  max-height: min(200px, 25dvh);
+  min-height: 54px;
+  resize: none;
+  outline: none;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 17px;
+}
+.composer textarea::placeholder {
+  color: var(--muted);
+}
+.controls {
+  margin-top: 10px;
+  gap: 6px;
+}
+.controls label {
+  margin-right: auto;
+  position: relative;
+  min-width: 0;
+  max-width: 65%;
+}
+.controls label svg {
+  position: absolute;
+  top: 13px;
+  left: 12px;
+  pointer-events: none;
+  color: var(--muted);
+}
+.controls label svg:last-child {
+  left: auto;
+  right: 10px;
+}
+.controls select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 36px 0 39px;
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.controls button[aria-pressed="true"] {
+  color: var(--danger);
+}
+.controls .send,
+.controls .send:enabled:hover {
+  background: var(--action);
+  color: var(--action-ink);
+  border-radius: 50%;
+  width: 44px;
+  flex: none;
+}
+.controls .send:disabled {
+  opacity: 0.55;
+}
+.hint {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 10px 0 8px;
+  min-height: 38px;
+}
+.examples {
+  margin: 28px auto 0;
+}
+.categories {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.categories button {
+  font-size: 13px;
+  color: var(--muted);
+}
+.categories button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.examples .prompt {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 16px 12px;
+  font-weight: 500;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.prompt svg {
+  color: var(--accent);
+}
+.conversation {
+  min-height: calc(100dvh - 195px);
+  display: flex;
+  flex-direction: column;
+}
+.thread {
+  flex: 1;
+  padding: 16px 0;
+}
+.turn {
+  scroll-margin-top: 12px;
+  padding: 22px 0;
+}
+.question {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 26px auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 13px 19px;
+  border-radius: 19px 19px 4px 19px;
+  white-space: pre-wrap;
+}
+.answer header {
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+.sources span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font: 600 12px monospace;
+}
+.sources {
+  margin: 22px 0 8px;
+}
+.sources h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font: 600 12px monospace;
+  color: var(--muted);
+}
+.sources a {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 10px;
+  background: var(--panel);
+  font-size: 14px;
+}
+.sources a svg:last-child {
+  margin-left: auto;
+  color: var(--accent);
+}
+.answer > button,
+.answer small,
+.pending,
+.failure {
+  color: var(--muted);
+}
+.answer > button {
+  margin-top: 8px;
+}
+.answer dialog button {
+  border: 1px solid var(--line);
+}
+.failure button {
+  margin-top: 12px;
+}
+.conversation .dock {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding-top: 10px;
+  z-index: 2;
+}
+.conversation textarea {
+  min-height: 32px;
+}
+@media (max-width: 680px) {
+  .toolbar {
+    gap: 3px;
+  }
+  .toolbar > span {
+    font-size: 18px;
+    gap: 5px;
+  }
+  .toolbar > button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .toolbar > button span {
+    display: none;
+  }
+  .mark {
+    width: 164px;
+  }
+  .intro p {
+    font-size: 14px;
+    margin: 14px 0 20px;
+  }
+  .composer {
+    padding: 14px 10px 10px;
+  }
+  .composer textarea {
+    font-size: 16px;
+  }
+  .controls {
+    gap: 2px;
+  }
+  .controls label {
+    max-width: 60%;
+  }
+  .controls select {
+    font-size: 13px;
+  }
+  .categories {
+    gap: 4px;
+  }
+  .categories button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .examples {
+    margin-top: 16px;
+  }
+  .question {
+    max-width: 94%;
+  }
+  .conversation {
+    min-height: calc(100dvh - 144px);
+  }
+  .conversation .dock {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .prose {
+    font-size: 15px;
+  }
+}
+@media (max-width: 420px) {
+  .categories {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .categories button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .hint {
+    font-size: 11px;
+  }
+}
+@media (max-width: 420px) {
+  .toolbar > span {
+    font-size: 16px;
+  }
+  .toolbar > span svg {
+    display: none;
+  }
+  .toolbar > button {
+    padding: 0 6px;
+  }
+  .toolbar {
+    gap: 0;
+  }
+}

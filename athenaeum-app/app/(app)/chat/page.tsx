@@ -1,586 +1,510 @@
-'use client';
-
-import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  MessageSquare, 
-  Send, 
-  Sparkles, 
-  BookOpen, 
-  ChevronDown, 
-  ExternalLink, 
-  RotateCcw,
-  Bot,
-  User as UserIcon,
-  Loader2,
-  AlertCircle,
+"use client";
+import { Suspense, useEffect, useRef, useState, useLayoutEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  ArrowUp,
+  ArrowUpRight,
+  BookOpen,
+  ChevronDown,
+  Download,
   Mic,
   MicOff,
-  Copy,
-  Check,
-  Download,
-  Lightbulb,
-  Cpu
-} from 'lucide-react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/components/providers/AuthProvider';
-
-interface Subject {
-  id: string;
-  name: string;
-  code: string | null;
-}
-
-interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  citedResourceIds?: string[];
-  citedResources?: { id: string; title: string; resource_type: string }[];
-  createdAt?: string;
-}
-
+  Plus,
+  RotateCw,
+  Sparkles,
+  Square,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { Answer, exportNotes, type Turn } from "./Answer";
+import { useVoice } from "./useVoice";
+import s from "./chat.module.css";
+import { HistoryButton } from "./HistoryPanel";
+import { authHeaders, saveGuest, type Saved } from "./history";
+type Subject = { id: string; name: string; code: string | null };
 const promptCategories = [
   {
-    name: 'Algorithms & Data Structures',
+    name: "Algorithms",
     prompts: [
-      'Explain QuickSort vs MergeSort time complexity and best use cases.',
-      'What are the common B-tree exam questions and properties?',
-      'How does Dijkstra algorithm differ from Bellman-Ford for negative cycles?',
-    ]
+      "Explain QuickSort and MergeSort. When would I choose each one?",
+      "Give me three practice questions about B-trees.",
+      "Why can Dijkstra’s algorithm fail with negative edge weights?",
+    ],
   },
   {
-    name: 'Database & Systems',
+    name: "Systems",
     prompts: [
-      'Summarize the ACID properties in DBMS with real examples.',
-      'What is deadlock in Operating Systems and the four Coffman conditions?',
-      'Explain normal forms 1NF through BCNF with student database examples.',
-    ]
+      "Summarize the ACID properties in DBMS with real examples.",
+      "What is deadlock in Operating Systems and the four Coffman conditions?",
+      "Explain normal forms 1NF through BCNF with student database examples.",
+    ],
   },
   {
-    name: 'AI & Machine Learning',
+    name: "Machine learning",
     prompts: [
-      'Explain backpropagation in neural networks simply.',
-      'Compare Supervised vs Unsupervised learning models with metrics.',
-      'How does attention mechanism work in modern Transformer architectures?',
-    ]
-  }
+      "Explain backpropagation in neural networks simply.",
+      "Compare supervised and unsupervised learning with examples.",
+      "How does attention work in a transformer?",
+    ],
+  },
 ];
 
-function ChatComponent() {
-  const searchParams = useSearchParams();
-  const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [selectedSubject, setSelectedSubject] = useState<string>('all');
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [inputMessage, setInputMessage] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [isListening, setIsListening] = useState(false);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [activeCategory, setActiveCategory] = useState(0);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const recognitionRef = useRef<any>(null);
-  const initialQueryHandled = useRef(false);
-  const { user } = useAuth();
-  const supabase = createClient();
-
-  // Handle URL query parameter `?q=...`
-  useEffect(() => {
-    const query = searchParams.get('q');
-    if (query && !initialQueryHandled.current) {
-      initialQueryHandled.current = true;
-      setInputMessage(query);
-      handleSendMessage(query);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
-
-  // F-13: Voice Input
-  const toggleListening = () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
-    const SpeechRecognition = typeof window !== 'undefined' && 
-      ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
-
-    if (!SpeechRecognition) {
-      alert('Speech recognition is not supported in this browser. Please use Chrome or Edge.');
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'en-US';
-      recognition.continuous = false;
-      recognition.interimResults = true;
-
-      recognition.onstart = () => setIsListening(true);
-      recognition.onresult = (event: any) => {
-        const transcript = Array.from(event.results)
-          .map((result: any) => (result as any)[0].transcript)
-          .join('');
-        setInputMessage(transcript);
-      };
-      recognition.onerror = () => setIsListening(false);
-      recognition.onend = () => setIsListening(false);
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err) {
-      console.error('Speech recognition error:', err);
-      setIsListening(false);
-    }
-  };
-
-  // Scroll to bottom
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, loading]);
-
-  // Fetch subjects
-  useEffect(() => {
-    const fetchSubjects = async () => {
-      const { data } = await supabase.from('subjects').select('*').order('name');
-      setSubjects(data || []);
-    };
-    fetchSubjects();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend || inputMessage).trim();
-    if (!text || loading) return;
-
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: text,
-      createdAt: new Date().toISOString(),
-    };
-
-    setMessages(prev => [...prev, userMessage]);
-    setInputMessage('');
-    setLoading(true);
-
-    try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          session_id: sessionId,
-          subject_id: selectedSubject === 'all' ? null : selectedSubject,
-          message: text,
-          user_id: user?.id,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to get answer');
-      }
-
-      setSessionId(data.session_id);
-
-      // Fetch citation resource metadata if citations exist
-      let citedResources: { id: string; title: string; resource_type: string }[] = [];
-      if (data.cited_resource_ids && data.cited_resource_ids.length > 0) {
-        const { data: resData } = await supabase
-          .from('resources')
-          .select('id, title, resource_type')
-          .in('id', data.cited_resource_ids);
-        citedResources = resData || [];
-      }
-
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: data.answer,
-        citedResourceIds: data.cited_resource_ids,
-        citedResources,
-        createdAt: new Date().toISOString(),
-      };
-
-      setMessages(prev => [...prev, assistantMessage]);
-    } catch (err: any) {
-      console.error('Chat error:', err);
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: `⚠️ Could not complete AI retrieval: ${err.message || 'Please check your connection and try again.'}`,
-      };
-      setMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const startNewChat = () => {
-    setMessages([]);
-    setSessionId(null);
-  };
-
-  const handleCopyMessage = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const exportChatAsMarkdown = () => {
-    if (messages.length === 0) return;
-    const content = messages.map(m => {
-      const role = m.role === 'user' ? 'Student' : 'Athenaeum Copilot';
-      let citations = '';
-      if (m.citedResources && m.citedResources.length > 0) {
-        citations = `\n\n**Sources Cited:**\n` + m.citedResources.map(c => `- ${c.title} (${c.resource_type})`).join('\n');
-      }
-      return `### ${role}\n${m.content}${citations}\n`;
-    }).join('\n---\n\n');
-
-    const blob = new Blob([`# Athenaeum Study Notes\nDate: ${new Date().toLocaleDateString()}\n\n` + content], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `athenaeum-study-notes-${new Date().toISOString().slice(0, 10)}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
+function OrbitMark() {
   return (
-    <div className="max-w-5xl mx-auto flex flex-col h-[calc(100vh-6.5rem)]">
-      {/* Top Bar: Subject Scope Selector & Actions */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-white/10 mb-3 flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <div 
-            className="w-10 h-10 rounded-2xl flex items-center justify-center text-white flex-shrink-0"
-            style={{
-              background: 'linear-gradient(135deg, #EA580C 0%, #D97706 100%)',
-              boxShadow: '0 4px 16px rgba(234, 88, 12, 0.4)',
-            }}
-          >
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-              Academic Copilot
-              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">
-                Grounded RAG
-              </span>
-            </h1>
-            <p className="text-xs text-slate-400">
-              Verified answers with direct citations from your college&apos;s curriculum vault
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          {/* Subject Filter Dropdown */}
-          <div className="relative flex-1 sm:w-60">
-            <select
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              className="glass-input appearance-none pr-9 text-xs font-medium cursor-pointer"
-            >
-              <option value="all">🌐 All Subjects Knowledge Base</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  📚 {s.name} {s.code ? `(${s.code})` : ''}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </div>
-
-          {messages.length > 0 && (
-            <>
-              <button
-                onClick={exportChatAsMarkdown}
-                className="btn-glass-secondary px-2.5 py-2 text-xs flex items-center gap-1.5"
-                title="Export conversation as Markdown"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Export</span>
-              </button>
-              <button
-                onClick={startNewChat}
-                className="btn-glass-secondary px-2.5 py-2 text-xs flex items-center gap-1.5"
-                title="Start a new conversation"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Reset</span>
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Messages Stream Container */}
-      <div className="flex-1 overflow-y-auto pr-2 space-y-4 min-h-0 custom-scrollbar">
-        {messages.length === 0 ? (
-          /* Empty State with Categorized Starters */
-          <div className="h-full flex flex-col items-center justify-center text-center p-4 max-w-2xl mx-auto">
-            <div 
-              className="w-16 h-16 rounded-3xl flex items-center justify-center text-white mb-3"
-              style={{
-                background: 'rgba(234, 88, 12, 0.15)',
-                border: '1px solid rgba(234, 88, 12, 0.3)',
-                boxShadow: '0 12px 32px rgba(234, 88, 12, 0.2)',
-              }}
-            >
-              <Bot className="w-8 h-8 text-orange-400" />
-            </div>
-
-            <h2 className="text-xl font-bold text-white mb-1.5">
-              What concept would you like to master?
-            </h2>
-            <p className="text-xs text-slate-400 mb-5 max-w-md">
-              Ask questions about lecture notes, exam trends, or formula proofs. Answers cite verified university materials.
-            </p>
-
-            {/* Category Tabs */}
-            <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-900/60 border border-white/10 mb-3 overflow-x-auto max-w-full">
-              {promptCategories.map((cat, idx) => (
-                <button
-                  key={cat.name}
-                  onClick={() => setActiveCategory(idx)}
-                  className={`text-xs px-3 py-1.5 rounded-xl font-medium transition-all whitespace-nowrap ${
-                    activeCategory === idx
-                      ? 'bg-orange-600 text-white shadow-md shadow-orange-600/30'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
-            </div>
-
-            {/* Starter Prompts */}
-            <div className="w-full space-y-2">
-              {promptCategories[activeCategory].prompts.map((prompt, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleSendMessage(prompt)}
-                  className="glass-luxury-card p-3 text-left text-xs text-slate-300 hover:text-white hover:border-orange-500/50 flex items-center justify-between group cursor-pointer transition-all w-full"
-                >
-                  <span className="flex items-center gap-2">
-                    <Lightbulb className="w-3.5 h-3.5 text-orange-400 flex-shrink-0" />
-                    {prompt}
-                  </span>
-                  <Sparkles className="w-3.5 h-3.5 text-orange-400 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 ml-2" />
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          /* Active Chat Stream */
-          <div className="space-y-4 pb-4">
-            {messages.map((msg) => (
-              <motion.div
-                key={msg.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                {msg.role === 'assistant' && (
-                  <div 
-                    className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-1"
-                    style={{
-                      background: 'linear-gradient(135deg, #EA580C 0%, #D97706 100%)',
-                      boxShadow: '0 4px 12px rgba(234, 88, 12, 0.3)',
-                    }}
-                  >
-                    <Bot className="w-4 h-4 text-white" />
-                  </div>
-                )}
-
-                <div 
-                  className={`max-w-[88%] sm:max-w-[80%] rounded-2xl p-4.5 ${
-                    msg.role === 'user' 
-                      ? 'glass-panel text-white' 
-                      : 'glass-luxury-card text-slate-200'
-                  }`}
-                  style={msg.role === 'user' ? {
-                    background: 'rgba(234, 88, 12, 0.22)',
-                    borderColor: 'rgba(234, 88, 12, 0.45)',
-                  } : {}}
-                >
-                  {/* Assistant Header with Quick Actions */}
-                  {msg.role === 'assistant' && (
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-[11px] text-slate-400">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-orange-400">Athenaeum Copilot</span>
-                        <span className="font-mono text-[10px] text-slate-500">Gemini 2.5 Flash</span>
-                      </div>
-                      <button
-                        onClick={() => handleCopyMessage(msg.id, msg.content)}
-                        className="hover:text-white p-1 rounded hover:bg-white/10 transition-colors flex items-center gap-1"
-                        title="Copy answer"
-                      >
-                        {copiedId === msg.id ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="text-[10px] text-emerald-400">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span className="text-[10px]">Copy</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Message Content */}
-                  <div className="text-sm leading-relaxed whitespace-pre-wrap font-sans">
-                    {msg.content}
-                  </div>
-
-                  {/* Grounded Citation Chips */}
-                  {msg.citedResources && msg.citedResources.length > 0 && (
-                    <div className="mt-4 pt-3 border-t border-white/10">
-                      <div className="text-[11px] font-mono text-slate-400 mb-2 flex items-center gap-1.5">
-                        <BookOpen className="w-3 h-3 text-orange-400" />
-                        <span>Sources Cited ({msg.citedResources.length}):</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {msg.citedResources.map((res) => (
-                          <Link
-                            key={res.id}
-                            href={`/resources/${res.id}`}
-                            className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-xl bg-slate-800/80 hover:bg-orange-500/20 border border-white/10 hover:border-orange-500/40 text-slate-200 hover:text-white transition-all group"
-                          >
-                            <span className="text-[10px] font-mono uppercase text-orange-400">[{res.resource_type}]</span>
-                            <span className="truncate max-w-[200px]">{res.title}</span>
-                            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-orange-400 flex-shrink-0" />
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {msg.role === 'user' && (
-                  <div className="w-8 h-8 rounded-xl bg-slate-800 border border-white/20 flex items-center justify-center flex-shrink-0 mt-1 text-slate-300">
-                    <UserIcon className="w-4 h-4" />
-                  </div>
-                )}
-              </motion.div>
-            ))}
-
-            {/* AI Generating Indicator */}
-            {loading && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex gap-3 justify-start"
-              >
-                <div 
-                  className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-1"
-                  style={{
-                    background: 'linear-gradient(135deg, #EA580C 0%, #D97706 100%)',
-                    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.3)',
-                  }}
-                >
-                  <Bot className="w-4 h-4 text-white" />
-                </div>
-                <div className="glass-luxury-card rounded-2xl p-4 text-slate-300 flex items-center gap-3">
-                  <Loader2 className="w-4 h-4 text-orange-400 animate-spin" />
-                  <span className="text-xs font-mono text-slate-300">
-                    Computing cosine vector similarity & synthesizing grounded answer with citations...
-                  </span>
-                </div>
-              </motion.div>
-            )}
-
-            <div ref={messagesEndRef} />
-          </div>
-        )}
-      </div>
-
-      {/* Message Input Box */}
-      <div className="pt-2 flex-shrink-0">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSendMessage();
-          }}
-          className="relative flex items-center"
-        >
-          <input
-            type="text"
-            value={inputMessage}
-            onChange={(e) => setInputMessage(e.target.value)}
-            placeholder={
-              selectedSubject === 'all'
-                ? 'Ask anything across all subjects in the curriculum vault...'
-                : `Ask a question about ${subjects.find(s => s.id === selectedSubject)?.name || 'this subject'}...`
-            }
-            disabled={loading}
-            className="glass-input pr-24 py-3 text-sm focus:border-orange-500/60"
+    <svg
+      className={s.mark}
+      viewBox="0 0 260 116"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+    >
+      <g opacity=".65" strokeWidth=".8">
+        {[0, 30, 60, 90, 120, 150].map((angle) => (
+          <ellipse
+            key={angle}
+            cx="130"
+            cy="58"
+            rx="51"
+            ry="23"
+            transform={"rotate(" + angle + " 130 58)"}
           />
-          <div className="absolute right-2 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggleListening}
-              className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-                isListening
-                  ? 'bg-rose-500 text-white animate-pulse shadow-lg shadow-rose-500/50'
-                  : 'text-slate-400 hover:text-white hover:bg-white/10'
-              }`}
-              title={isListening ? 'Listening... click to stop' : 'Ask with your voice (Web Speech API)'}
-              aria-label="Voice input"
-            >
-              {isListening ? <MicOff className="w-4 h-4 text-white" /> : <Mic className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="submit"
-              disabled={!inputMessage.trim() || loading}
-              className="btn-glass-primary w-8 h-8 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none"
-              aria-label="Send message"
-            >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-        </form>
-        <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5 px-3">
-          <span className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-            AI generated responses are strictly anchored to college notes with citations.
-          </span>
-          <span className="font-mono flex items-center gap-1">
-            <Cpu className="w-3 h-3 text-orange-400" />
-            Gemini 2.5 Flash + pgvector (768d)
-          </span>
-        </div>
-      </div>
-    </div>
+        ))}
+        <ellipse
+          cx="130"
+          cy="58"
+          rx="102"
+          ry="18"
+          transform="rotate(-12 130 58)"
+        />
+        <circle cx="130" cy="58" r="56" strokeDasharray="1 5" />
+      </g>
+      <g fill="currentColor" stroke="none">
+        <circle cx="47" cy="86" r="3" />
+        <circle cx="217" cy="31" r="3" />
+        <path d="M130 23Q134 54 161 58Q134 62 130 93Q126 62 99 58Q126 54 130 23M57 24l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM205 77l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" />
+      </g>
+    </svg>
   );
 }
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={
-      <div className="max-w-5xl mx-auto flex items-center justify-center h-[calc(100vh-6.5rem)]">
-        <Loader2 className="w-8 h-8 text-orange-400 animate-spin" />
-      </div>
-    }>
-      <ChatComponent />
+    <Suspense fallback={<p role="status">Opening Copilot…</p>}>
+      <Entry />
     </Suspense>
+  );
+}
+function Entry() {
+  const params = useSearchParams();
+  const query = params.get("q")?.trim() || "";
+  const { user, loading } = useAuth();
+  if (loading) return <p role="status">Opening Copilot…</p>;
+  return (
+    <Conversation
+      key={(user?.id || "guest") + ":" + query}
+      initial={query}
+      userId={user?.id}
+    />
+  );
+}
+function Conversation({
+  initial,
+  userId,
+}: {
+  initial: string;
+  userId?: string;
+}) {
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [subjectError, setSubjectError] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, write] = useState(initial);
+  const [category, choose] = useState(0);
+
+  const [session, setSession] = useState<string | null>(null);
+  const [updated, setUpdated] = useState("");
+  const [storageError, warn] = useState(false);
+  const drafts = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (userId || !session || !updated) return;
+    const completed = turns.filter((t) => t.answer);
+    if (!completed.length) return;
+    void saveGuest({
+      id: session,
+      title: completed[0].question,
+      subject: completed[completed.length - 1].subject,
+      updated,
+      turns: completed,
+    }).then(
+      () => warn(false),
+      () => warn(true),
+    );
+  }, [turns, session, userId, updated]);
+  function resume(chat: Saved) {
+    drafts.current.set(session || "", draft);
+    voice.stop();
+    setSession(chat.id);
+    setSubject(chat.subject);
+    setUpdated(chat.updated);
+    setTurns(chat.turns);
+    write(drafts.current.get(chat.id) || "");
+  }
+  const request = useRef<AbortController | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const latest = useRef<HTMLDivElement>(null);
+  const voice = useVoice(draft, write);
+  const last = turns.at(-1);
+  const busy = !!last && !last.answer && !last.error;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/subjects", { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        if (!Array.isArray(data.subjects)) throw Error();
+        setSubjects(data.subjects);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSubjectError(true);
+      });
+    const timer = initial
+      ? window.setTimeout(() => form.current?.requestSubmit(), 0)
+      : undefined;
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      request.current?.abort();
+    };
+  }, [initial]);
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = el.scrollHeight + "px";
+    }
+  }, [draft]);
+  useEffect(() => {
+    latest.current?.scrollIntoView({ block: "start" });
+  }, [last?.id]);
+  function patch(id: string, changes: Partial<Turn>) {
+    setTurns((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, ...changes } : t)),
+    );
+  }
+  async function send(retry?: Turn) {
+    const question = retry?.question ?? draft.trim();
+    if (!question || request.current) return;
+    voice.stop();
+    const id = crypto.getRandomValues(new Uint32Array(4)).join("-");
+    const scope = retry?.subject ?? subject;
+    const turn = { id, question, subject: scope, sources: [] };
+    setTurns((prev) => [...(retry ? prev.slice(0, -1) : prev), turn]);
+    if (!retry) write("");
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          ...(await authHeaders(userId)),
+        },
+        body: JSON.stringify({
+          session_id: userId ? session : null,
+          subject_id: scope || null,
+          message: question,
+          history: userId
+            ? undefined
+            : turns
+                .filter((t) => t.answer)
+                .slice(-4)
+                .flatMap((t) => [
+                  { role: "user", content: t.question },
+                  { role: "assistant", content: t.answer },
+                ]),
+        }),
+      });
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+      if (typeof data.answer !== "string" || !data.answer.trim()) throw Error();
+      setSession(userId ? data.session_id : session || "guest-" + id);
+      setUpdated(new Date().toISOString());
+      const ids = [
+        ...new Set<string>(
+          (Array.isArray(data.cited_resource_ids)
+            ? data.cited_resource_ids
+            : []
+          ).filter((v: unknown) => typeof v === "string" && v.length > 0),
+        ),
+      ];
+      const sources = ids.map((id, i) => ({
+        id,
+        title: "Library resource " + (i + 1),
+      }));
+      patch(id, { answer: data.answer, sources });
+      if (ids.length)
+        void createClient()
+          .from("resources")
+          .select("id,title")
+          .in("id", ids)
+          .then(({ data: rows }) => {
+            if (rows?.length)
+              patch(id, {
+                sources: sources.map((source) => ({
+                  ...source,
+                  title:
+                    rows.find((row) => row.id === source.id)?.title ||
+                    source.title,
+                })),
+              });
+          });
+    } catch {
+      if (!controller.signal.aborted)
+        patch(id, {
+          error:
+            "Copilot couldn’t answer this time. Your question is still here.",
+        });
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
+  }
+  function stop() {
+    request.current?.abort();
+    request.current = null;
+    if (last) patch(last.id, { error: "Response stopped." });
+  }
+  function reset() {
+    request.current?.abort();
+    request.current = null;
+    if (session) drafts.current.set(session, draft);
+    setSession(null);
+    setUpdated("");
+    setSubject("");
+    warn(false);
+    voice.stop();
+    setTurns([]);
+    write(drafts.current.get("") || "");
+    drafts.current.delete("");
+    if (initial) window.history.replaceState(null, "", "/chat");
+    input.current?.focus();
+  }
+  return (
+    <div className={s.page}>
+      <header className={s.toolbar}>
+        <span>
+          <Sparkles />
+          Academic Copilot
+        </span>
+        <HistoryButton
+          userId={userId}
+          active={session}
+          busy={busy}
+          openChat={resume}
+          reset={reset}
+        />
+        {last && (
+          <>
+            <button
+              onClick={() => exportNotes(turns)}
+              title="Export study notes"
+              aria-label="Export study notes"
+            >
+              <Download />
+              <span>Export</span>
+            </button>
+            <button onClick={reset}>
+              <Plus />
+              New chat
+            </button>
+          </>
+        )}
+      </header>
+      {storageError && (
+        <p role="alert">
+          This browser could not save the conversation. Export your notes before
+          leaving.
+        </p>
+      )}
+      <div className={last ? s.conversation : s.welcome}>
+        {!last ? (
+          <div className={s.intro}>
+            <OrbitMark />
+            <h1>
+              What are we <em>studying?</em>
+            </h1>
+            <p>
+              Ask about your course materials and follow the sources back to the
+              Vault.
+            </p>
+          </div>
+        ) : (
+          <div
+            className={s.thread}
+            aria-label="Conversation"
+            role="log"
+            aria-live="polite"
+          >
+            {turns.map((t) => (
+              <div
+                key={t.id}
+                ref={t === last ? latest : undefined}
+                className={s.turn}
+              >
+                <p className={s.question}>{t.question}</p>
+                {t.answer ? (
+                  <Answer turn={t} />
+                ) : t.error ? (
+                  <div className={s.failure}>
+                    <p>{t.error}</p>
+                    {t === last && (
+                      <button onClick={() => send(t)}>
+                        <RotateCw />
+                        Try again
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className={s.pending}>
+                    <Sparkles />
+                    Looking through the Vault…
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className={s.dock}>
+          <form
+            ref={form}
+            className={s.composer}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
+            <textarea
+              ref={input}
+              aria-label="Message Copilot"
+              placeholder={
+                last
+                  ? "Ask a follow-up question…"
+                  : "Ask a question about your notes…"
+              }
+              rows={2}
+              value={draft}
+              onChange={(e) => {
+                if (voice.listening) voice.stop();
+                write(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  if (!busy) form.current?.requestSubmit();
+                }
+              }}
+            />
+            <div className={s.controls}>
+              <label>
+                <BookOpen />
+                <select
+                  aria-label="Search subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  disabled={!subjects.length}
+                >
+                  <option value="">All subjects</option>
+                  {subjects.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                      {item.code ? " (" + item.code + ")" : ""}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </label>
+              <button
+                type="button"
+                aria-label={voice.listening ? "Stop listening" : "Voice input"}
+                aria-pressed={voice.listening}
+                onClick={voice.toggle}
+              >
+                {voice.listening ? <MicOff /> : <Mic />}
+              </button>
+              {busy ? (
+                <button
+                  key="stop"
+                  type="button"
+                  className={s.send}
+                  aria-label="Stop response"
+                  onClick={stop}
+                >
+                  <Square />
+                </button>
+              ) : (
+                <button
+                  key="send"
+                  className={s.send}
+                  type="submit"
+                  disabled={!draft.trim()}
+                  aria-label="Send message"
+                >
+                  <ArrowUp />
+                </button>
+              )}
+            </div>
+          </form>
+          <div className={s.hint} role="status">
+            {voice.listening
+              ? "Listening…"
+              : voice.notice ||
+                (subjectError
+                  ? "Subject filters are unavailable."
+                  : last
+                    ? "Check important details against the original materials."
+                    : "Enter to send · Shift + Enter for a new line")}
+          </div>
+        </div>
+        {!last && (
+          <section className={s.examples} aria-label="Example questions">
+            <div
+              className={s.categories}
+              role="group"
+              aria-label="Example topics"
+            >
+              {promptCategories.map(({ name }, i) => (
+                <button
+                  key={name}
+                  aria-pressed={category === i}
+                  onClick={() => choose(i)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            {promptCategories[category].prompts.map((prompt) => (
+              <button
+                key={prompt}
+                className={s.prompt}
+                onClick={() => {
+                  voice.stop();
+                  write(prompt);
+                  input.current?.focus();
+                }}
+              >
+                {prompt}
+                <ArrowUpRight />
+              </button>
+            ))}
+          </section>
+        )}
+      </div>
+    </div>
   );
 }
