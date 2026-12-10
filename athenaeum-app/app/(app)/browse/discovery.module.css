@@ -1,0 +1,375 @@
+.discovery {
+  color: var(--ink);
+  font-size: 14px;
+}
+.discovery button,
+.discovery select {
+  cursor: pointer;
+}
+.discovery button:disabled {
+  cursor: default;
+}
+.discovery svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 8px 0 25px;
+}
+.intro p {
+  color: var(--muted);
+  line-height: 1.65;
+  font-size: 15px;
+}
+.intro .kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+  font:
+    600 11px/1.5 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.kicker:before {
+  content: "";
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+}
+.intro h1 {
+  font: normal clamp(48px, 5vw, 74px)/1.04 var(--display-font);
+  letter-spacing: -0.055em;
+  margin: 13px 0;
+}
+.intro em {
+  color: var(--accent);
+}
+.book {
+  width: min(40%, 440px);
+  height: auto;
+  mask-image: radial-gradient(ellipse, black 55%, transparent 76%);
+}
+:global([data-theme="light"]) .book {
+  filter: invert(1) hue-rotate(180deg) brightness(1.12);
+  mix-blend-mode: multiply;
+}
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(175px, 25%) auto;
+  align-items: center;
+  padding: 9px;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--line), var(--ink) 12%);
+  border-radius: 17px;
+  background: var(--panel);
+  box-shadow: 0 7px 26px #00000012;
+}
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.field,
+.subject,
+.mobile,
+.ai,
+.toolbar,
+.tabs,
+.views,
+.status,
+.status button,
+.empty button,
+.empty a {
+  display: flex;
+  align-items: center;
+}
+.field {
+  gap: 13px;
+  padding: 0 10px;
+  color: var(--muted);
+}
+.field > svg {
+  width: 22px;
+  height: 22px;
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  color: var(--ink);
+  height: 48px;
+  outline: none;
+}
+.field input::placeholder {
+  color: var(--muted);
+}
+.field kbd {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 9px;
+}
+.field button,
+.views button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+}
+.subject,
+.mobile {
+  position: relative;
+  min-width: 0;
+  color: var(--muted);
+}
+.subject {
+  border-left: 1px solid var(--line);
+}
+.discovery select {
+  width: 100%;
+  height: 46px;
+  appearance: none;
+  padding: 0 39px 0 43px;
+  text-overflow: ellipsis;
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 9px;
+  font-size: 14px;
+}
+.discovery select:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.discovery label svg {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+}
+.discovery label svg:last-child {
+  left: auto;
+  right: 12px;
+  width: 16px;
+}
+.ai,
+.empty button,
+.empty a {
+  justify-content: center;
+  gap: 9px;
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 700;
+  min-height: 46px;
+  padding: 0 21px;
+  border-radius: 10px;
+}
+.ai:disabled {
+  background: color-mix(in srgb, var(--action) 16%, var(--panel));
+  color: var(--accent);
+}
+.ai:enabled:hover,
+.empty button:hover,
+.empty a:hover {
+  background: #ffb780;
+}
+.note {
+  margin: 12px 0;
+  color: var(--muted);
+}
+.note button,
+.status button {
+  color: var(--accent);
+  font-weight: 650;
+}
+.note button:hover,
+.status button:hover {
+  text-decoration: underline;
+}
+.toolbar,
+.status {
+  justify-content: space-between;
+  gap: 12px;
+}
+.toolbar {
+  margin-top: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs {
+  gap: clamp(15px, 2vw, 32px);
+}
+.tabs button {
+  height: 64px;
+  position: relative;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tabs button[aria-pressed="true"],
+.tabs button:hover,
+.field button:hover,
+.views button:hover {
+  color: var(--accent);
+}
+.tabs button[aria-pressed="true"]:after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  height: 3px;
+  left: 0;
+  right: 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+.mobile {
+  display: none;
+}
+.views {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+  color: var(--muted);
+}
+.views button[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.status {
+  min-height: 63px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.status button {
+  gap: 6px;
+  min-height: 44px;
+}
+.status svg {
+  width: 15px;
+}
+.empty {
+  padding: clamp(34px, 5vw, 66px) 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 19px;
+}
+.empty > svg {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+  margin: auto;
+  stroke-width: 1.5;
+}
+.empty h2 {
+  font: normal clamp(28px, 3vw, 38px)/1.15 var(--display-font);
+  letter-spacing: -0.035em;
+  margin: 16px 0 9px;
+}
+.empty p {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.empty button,
+.empty a {
+  margin: 22px auto 0;
+  width: fit-content;
+}
+@media (max-width: 960px) {
+  .tabs {
+    display: none;
+  }
+  .mobile {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    width: 200px;
+  }
+  .toolbar {
+    padding-bottom: 14px;
+  }
+  .intro p {
+    max-width: 460px;
+  }
+  .book {
+    width: 34%;
+  }
+}
+@media (max-width: 680px) {
+  .intro {
+    position: relative;
+    padding: 14px 0 20px;
+  }
+  .intro p {
+    font-size: 14px;
+  }
+  .intro h1 {
+    font-size: clamp(39px, 9vw, 54px);
+    max-width: 100%;
+  }
+  .book {
+    display: none;
+  }
+  .search {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 8px;
+  }
+  .field {
+    grid-column: 1/-1;
+    border-bottom: 1px solid var(--line);
+    padding: 0 4px 7px;
+    gap: 9px;
+  }
+  .field kbd {
+    display: none;
+  }
+  .subject {
+    border: none;
+  }
+  .ai {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .toolbar {
+    margin-top: 16px;
+    gap: 7px;
+  }
+  .views button {
+    width: 39px;
+    height: 40px;
+  }
+  .mobile {
+    flex: 1;
+  }
+  .discovery select {
+    padding-left: 32px;
+    padding-right: 23px;
+    font-size: 13px;
+  }
+  .discovery label svg {
+    left: 7px;
+    width: 16px;
+  }
+  .discovery label svg:last-child {
+    right: 5px;
+  }
+  .status {
+    min-height: 55px;
+  }
+}
+@media (min-width: 375px) and (max-width: 680px) {
+  .intro .book {
+    display: block;
+    position: absolute;
+    right: -3%;
+    top: 17px;
+    width: 34%;
+    pointer-events: none;
+  }
+  .intro h1 {
+    font-size: clamp(36px, 9vw, 52px);
+  }
+}

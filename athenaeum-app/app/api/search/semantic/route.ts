@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   const supabase = createServiceClient();
 
   try {
-    const { query, subject_id } = await request.json();
+    const { query, subject_id, resource_type } = await request.json();
 
     if (!query || query.trim().length < 3) {
       return NextResponse.json({ error: 'Query must be at least 3 characters' }, { status: 400 });
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
       const resourceIds = [...new Set((data || []).map((d: { resource_id: string }) => d.resource_id))];
       
       if (resourceIds.length > 0) {
-        const { data: resources } = await supabase
+        let matches = supabase
           .from('resources')
           .select(`
             *,
@@ -42,6 +42,10 @@ export async function POST(request: NextRequest) {
           `)
           .in('id', resourceIds)
           .eq('status', 'ready');
+
+        if (resource_type) matches = matches.eq('resource_type', resource_type);
+        const { data: resources, error: resourceError } = await matches;
+        if (resourceError) throw resourceError;
 
         // Merge similarity scores
         results = (resources || []).map(resource => {
@@ -75,7 +79,9 @@ export async function POST(request: NextRequest) {
         keywordQuery = keywordQuery.eq('subject_id', subject_id);
       }
 
-      const { data: keywordResults } = await keywordQuery;
+      if (resource_type) keywordQuery = keywordQuery.eq('resource_type', resource_type);
+      const { data: keywordResults, error: keywordError } = await keywordQuery;
+      if (keywordError) throw keywordError;
       results = keywordResults || [];
       
       return NextResponse.json({ 
@@ -102,7 +108,7 @@ export async function GET(request: NextRequest) {
   const postReq = new NextRequest(request.url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, subject_id }),
+    body: JSON.stringify({ query, subject_id, resource_type: searchParams.get('resource_type') }),
   });
 
   return POST(postReq);

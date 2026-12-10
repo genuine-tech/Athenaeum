@@ -1,0 +1,365 @@
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { resourceFormats } from "@/lib/resource-formats";
+import {
+  Search,
+  X,
+  Sparkles,
+  BookOpen,
+  ChevronDown,
+  LayoutGrid,
+  Rows3,
+  Orbit,
+  RotateCw,
+  CloudOff,
+  SearchX,
+  Library,
+  ArrowRight,
+  Plus,
+  SlidersHorizontal,
+} from "lucide-react";
+import s from "./discovery.module.css";
+
+export const formats = [["", "All types"], ...resourceFormats] as const;
+const views = [
+  ["grid", "Grid", LayoutGrid],
+  ["table", "Table", Rows3],
+  ["constellation", "Constellation", Orbit],
+] as const;
+export type View = (typeof views)[number][0];
+export type Filters = {
+  search: string;
+  subject: string;
+  type: string;
+  ai: boolean;
+};
+export function readFilters(params: URLSearchParams): Filters {
+  const search = params.get("search") || "";
+  return {
+    search,
+    subject: params.get("subject") || "",
+    type: formats.find(([key]) => key === params.get("type"))?.[0] || "",
+    ai: params.get("mode") === "ai" && search.trim().length >= 3,
+  };
+}
+export function useFilters(initial: Filters) {
+  const [filters, set] = useState(initial);
+  useEffect(() => {
+    const restore = () =>
+      set(readFilters(new URLSearchParams(location.search)));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+  function update(change: Partial<Filters>) {
+    const next = { ...filters, ...change };
+    const url = new URL(location.href);
+    for (const [key, value] of Object.entries({
+      search: next.search,
+      subject: next.subject,
+      type: next.type,
+      mode: next.ai ? "ai" : "",
+    })) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    window.history.replaceState(null, "", url);
+    set(next);
+  }
+  return [filters, update] as const;
+}
+type Subject = { id: string; name: string; code: string | null };
+type Props = {
+  filters: Filters;
+  update: (change: Partial<Filters>) => void;
+  view: View;
+  setView: (v: View) => void;
+  count: number;
+  loading: boolean;
+  failed: boolean;
+  fallback: boolean;
+  retry: () => void;
+  reset: () => void;
+  filtered: boolean;
+};
+export function Discovery({
+  filters,
+  update,
+  view,
+  setView,
+  count,
+  loading,
+  failed,
+  fallback,
+  retry,
+  reset,
+  filtered,
+}: Props) {
+  const input = useRef<HTMLInputElement>(null);
+  const [subjects, setSubjects] = useState<Subject[] | null>(null);
+  const [subjectError, setSubjectError] = useState(false);
+  const [attempt, refresh] = useState(0);
+  const { search, subject, type, ai } = filters;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/subjects", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!Array.isArray(data.subjects)) throw Error();
+        if (!controller.signal.aborted) setSubjects(data.subjects);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSubjectError(true);
+      });
+    return () => controller.abort();
+  }, [attempt]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.key !== "/" ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("input,textarea,select,[contenteditable]"))
+      )
+        return;
+      e.preventDefault();
+      input.current?.focus();
+    }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
+  const canAsk = search.trim().length >= 3;
+  const clear = () => {
+    update({ search: "", ai: false });
+    input.current?.focus();
+  };
+  const retryAll = () => {
+    if (subjectError) {
+      setSubjectError(false);
+      refresh((n) => n + 1);
+    }
+    retry();
+  };
+  return (
+    <section className={s.discovery} aria-label="Find resources">
+      <header className={s.intro}>
+        <div>
+          <p className={s.kicker}>Campus library</p>
+          <h1>
+            Resource <em>Vault</em>
+          </h1>
+          <p>
+            Search course materials by keyword, or use AI to find related
+            concepts.
+          </p>
+        </div>
+        <Image
+          src="/vault-book.webp"
+          alt=""
+          width={640}
+          height={213}
+          unoptimized
+          className={s.book}
+        />
+      </header>
+      <form
+        role="search"
+        aria-label="Resource Vault"
+        className={s.search}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canAsk) update({ ai: true });
+          else input.current?.focus();
+        }}
+      >
+        <div className={s.field}>
+          <Search aria-hidden="true" />
+          <input
+            aria-label="Search resources"
+            aria-keyshortcuts="/"
+            ref={input}
+            value={search}
+            placeholder="Search titles and summaries…"
+            onChange={(e) => update({ search: e.target.value, ai: false })}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && search) {
+                e.preventDefault();
+                clear();
+              }
+            }}
+          />
+          {search ? (
+            <button type="button" aria-label="Clear search" onClick={clear}>
+              <X />
+            </button>
+          ) : (
+            <kbd>/</kbd>
+          )}
+        </div>
+        <label className={s.subject}>
+          <BookOpen />
+          <select
+            aria-label="Subject"
+            value={subject}
+            disabled={!subjects && !subject}
+            onChange={(e) => update({ subject: e.target.value })}
+          >
+            <option value="">
+              {subjectError
+                ? "Unavailable"
+                : subjects
+                  ? "All subjects"
+                  : "Loading subjects…"}
+            </option>
+            {subject && !subjects?.some((item) => item.id === subject) && (
+              <option value={subject}>Selected subject</option>
+            )}
+            {subjects?.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown />
+        </label>
+        <button
+          className={s.ai}
+          type="submit"
+          aria-pressed={ai}
+          disabled={!canAsk || ai}
+          title={
+            canAsk
+              ? "Find related concepts"
+              : "Enter at least three characters for AI search"
+          }
+        >
+          <Sparkles />
+          AI search
+        </button>
+      </form>
+      {subjectError && !failed && (
+        <p className={s.note}>
+          Subjects could not load.{" "}
+          <button
+            onClick={() => {
+              setSubjectError(false);
+              refresh((n) => n + 1);
+            }}
+          >
+            Retry subjects
+          </button>
+        </p>
+      )}
+      {search && !canAsk && (
+        <p className={s.note}>
+          Enter at least three characters to use AI search.
+        </p>
+      )}
+      {ai && (
+        <p className={s.note}>
+          {fallback
+            ? "AI search is unavailable. Showing keyword matches."
+            : "AI search matches concepts in processed materials."}{" "}
+          <button onClick={() => update({ ai: false })}>
+            Use keyword search
+          </button>
+        </p>
+      )}
+      <div className={s.toolbar}>
+        <div className={s.tabs} role="group" aria-label="Resource type">
+          {formats.map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={type === key}
+              onClick={() => update({ type: key })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className={s.mobile}>
+          <SlidersHorizontal />
+          <select
+            aria-label="Resource type"
+            value={type}
+            onChange={(e) => update({ type: e.target.value })}
+          >
+            {formats.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown />
+        </label>
+        <div className={s.views} role="group" aria-label="Results view">
+          {views.map(([key, label, Icon]) => (
+            <button
+              key={key}
+              title={label}
+              aria-label={label + " view"}
+              aria-pressed={view === key}
+              onClick={() => setView(key)}
+            >
+              <Icon />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={s.status}>
+        <span role="status">
+          {loading
+            ? "Looking for resources…"
+            : failed
+              ? "Library unavailable"
+              : count +
+                " resource" +
+                (count === 1 ? "" : "s") +
+                (count === 50 ? " shown" : "")}
+        </span>
+        {filtered && (
+          <button onClick={reset}>
+            Clear all <X />
+          </button>
+        )}
+      </div>
+      {!loading && (failed || count === 0) && (
+        <div className={s.empty}>
+          {failed ? <CloudOff /> : filtered ? <SearchX /> : <Library />}
+          <h2>
+            {failed
+              ? "Couldn’t load resources"
+              : filtered
+                ? "No matching resources"
+                : "Your library is empty"}
+          </h2>
+          <p>
+            {failed
+              ? "The library didn’t respond. Try again without losing your filters."
+              : filtered
+                ? "Try a shorter search or clear the filters to see the full collection."
+                : "Upload the first set of course materials to get started."}
+          </p>
+          {failed ? (
+            <button onClick={retryAll}>
+              <RotateCw />
+              Try again
+            </button>
+          ) : filtered ? (
+            <button onClick={reset}>
+              Browse all resources <ArrowRight />
+            </button>
+          ) : (
+            <Link href="/upload">
+              <Plus />
+              Upload a resource
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

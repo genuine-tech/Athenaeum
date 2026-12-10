@@ -1,0 +1,343 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.card,
+.dialog {
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+  min-width: 0;
+}
+.card:hover,
+.card:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+  box-shadow: 0 8px 24px #0001;
+}
+.cover {
+  --paper: #39241e;
+  --print: #ffb47f;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  background: var(--paper);
+  color: var(--print);
+  height: 98px;
+  padding: 19px 22px;
+  font:
+    600 11px/1.5 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
+}
+.cover[data-plate="1"],
+.cover[data-plate="5"] {
+  --paper: #172d33;
+  --print: #8ed6ca;
+}
+.cover[data-plate="2"] {
+  --paper: #29233f;
+  --print: #cab5ff;
+}
+.cover[data-plate="3"] {
+  --paper: #182b46;
+  --print: #95c5ff;
+}
+.cover[data-plate="4"] {
+  --paper: #392330;
+  --print: #ffaccb;
+}
+.cover[data-plate="6"] {
+  --paper: #323020;
+  --print: #edcf83;
+}
+:global([data-theme="light"]) .cover {
+  background: color-mix(in srgb, var(--print) 35%, #fffaf0);
+  color: var(--paper);
+}
+.cover small {
+  font: inherit;
+  letter-spacing: 0.04em;
+}
+.cover > svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 1.55;
+}
+.engraving {
+  position: absolute;
+  inset: -20px -12% -20px 45%;
+  background: currentColor;
+  mask-size: cover;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  opacity: 0.82;
+  z-index: -1;
+}
+.body {
+  padding: 22px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.subject {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.body .subject {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.body h3,
+.dialog h2 {
+  font: normal 27px/1.16 var(--display-font);
+  letter-spacing: -0.035em;
+  margin: 7px 0 0;
+  overflow-wrap: anywhere;
+}
+.body h3,
+.summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.body h3:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.body h3 a:hover,
+.card footer :is(button, a):hover,
+.dialog button:hover,
+.original:hover {
+  color: var(--accent);
+}
+.summary,
+.meta,
+.content {
+  color: var(--muted);
+}
+.summary {
+  font-size: 14px;
+  line-height: 1.65;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.meta,
+.meta span,
+.card footer,
+.dialog footer,
+.card footer :is(button, a),
+.dialog :is(button, a),
+.dialog header {
+  display: flex;
+  align-items: center;
+}
+.meta {
+  margin-top: auto;
+  padding-top: 23px;
+  gap: 8px 15px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.meta span {
+  gap: 6px;
+}
+.meta svg {
+  width: 15px;
+  height: 15px;
+}
+.votes {
+  margin-left: auto;
+}
+.warning {
+  color: var(--accent);
+}
+.card footer,
+.dialog footer {
+  border-top: 1px solid var(--line);
+  gap: 5px;
+  padding: 8px 13px;
+}
+.card footer :is(button, a),
+.dialog :is(button, a) {
+  gap: 7px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 10px;
+  font-weight: 650;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 9px;
+}
+.card footer svg,
+.dialog svg {
+  width: 18px;
+  height: 18px;
+}
+.card footer :is(button, a):hover,
+.dialog button:hover {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.card footer a:nth-child(2) svg,
+.open,
+.original {
+  color: var(--accent);
+}
+.open {
+  margin-left: auto;
+  min-width: 44px;
+}
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(720px, 94vw);
+  max-height: 90dvh;
+  box-shadow: 0 24px 100px #0006;
+  padding: 0;
+}
+.dialog::backdrop {
+  background: #030814bc;
+  backdrop-filter: blur(5px);
+}
+:global(html):has(.dialog[open]) {
+  overflow: hidden;
+}
+.dialogInner {
+  display: flex;
+  flex-direction: column;
+  max-height: 89dvh;
+}
+.dialog header {
+  justify-content: space-between;
+  padding: 9px 14px 9px 24px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 650;
+}
+.dialog button {
+  width: 44px;
+}
+.content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.dialog h2 {
+  font-size: clamp(26px, 4vw, 38px);
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+.content section,
+.content ul,
+.content > p:not(.subject),
+.image,
+.pdf {
+  margin-top: 18px;
+}
+.content h3 {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+.full {
+  white-space: pre-wrap;
+}
+.content ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.content li {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-size: 12px;
+}
+.image,
+.pdf {
+  width: 100%;
+  border-radius: 10px;
+  object-fit: contain;
+}
+.image {
+  height: auto;
+  max-height: 55vh;
+}
+.pdf {
+  height: 55vh;
+}
+.dialog .original {
+  width: fit-content;
+  padding: 0;
+  margin-top: 10px;
+}
+.dialog footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+.dialog footer a:last-child {
+  background: var(--action);
+  color: var(--action-ink);
+}
+@media (max-width: 1080px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 715px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .cover {
+    height: 86px;
+    padding: 16px 18px;
+  }
+  .body {
+    padding: 18px;
+  }
+  .body h3 {
+    font-size: 25px;
+  }
+  .card footer,
+  .dialog footer {
+    padding: 7px;
+  }
+  .card footer :is(button, a),
+  .dialog footer a {
+    padding: 0 7px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .engraving {
+    left: 49%;
+  }
+  .content {
+    padding: 18px;
+  }
+}
