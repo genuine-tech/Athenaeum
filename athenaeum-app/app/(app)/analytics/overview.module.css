@@ -1,0 +1,242 @@
+.page {
+  --good: #8bd7af;
+  --soft-panel: color-mix(in srgb, var(--panel), var(--bg) 45%);
+  --hover-panel: color-mix(in srgb, var(--panel), var(--ink) 6%);
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-bottom: 60px;
+  color: var(--ink);
+  container-type: inline-size;
+}
+
+:global([data-theme="light"]) .page {
+  --good: #216448;
+}
+
+.page > * + * {
+  margin-top: 18px;
+}
+
+.masthead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding-block: 10px 21px;
+  border-bottom: 1px solid var(--line);
+}
+
+.page .masthead h1 {
+  font-size: clamp(37px, 6cqi, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+}
+
+.masthead em {
+  color: var(--accent);
+}
+
+.masthead p,
+.overviewHeader p,
+.roleNotice p {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+.secondary {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.secondary:hover {
+  background: var(--hover-panel);
+}
+
+.secondary[aria-disabled="true"] {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.primary svg,
+.secondary svg,
+.feedback svg,
+.metric svg,
+.roleNotice svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.overviewHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 13px;
+}
+
+.overviewHeader h2 {
+  font: 400 clamp(28px, 3.7cqi, 39px) / 1.12 var(--display-font);
+  letter-spacing: -0.04em;
+}
+
+.overviewHeader time,
+.metricValue {
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.metric,
+.feedback,
+.roleNotice {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: clamp(11px, 1.6cqi, 18px);
+}
+
+.metric:first-child {
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent 65%
+    ),
+    var(--panel);
+}
+
+.metric dt {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.metric dt svg,
+.roleNotice svg {
+  color: var(--accent);
+}
+
+.metric:nth-child(2) dt svg {
+  color: var(--good);
+}
+
+.metricValue {
+  font: 400 clamp(33px, 5.2cqi, 54px) / 1 var(--display-font);
+  letter-spacing: -0.045em;
+}
+
+.metricNote {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.metricNote a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.metricNote a:hover {
+  text-decoration: underline;
+}
+
+.metricNote svg {
+  width: 13px;
+  height: 13px;
+}
+
+.feedback,
+.roleNotice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 13px 15px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.feedback {
+  margin-bottom: 13px;
+  background: var(--soft-panel);
+}
+
+.feedback svg {
+  color: var(--accent);
+}
+
+.feedback[data-error="true"] {
+  border-inline-start: 3px solid var(--danger);
+  color: var(--ink);
+}
+
+.feedback[data-error="true"] svg {
+  color: var(--danger);
+}
+
+.roleNotice > div {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.roleNotice p {
+  margin: 0;
+}
+
+.roleNotice strong {
+  color: var(--ink);
+}
+
+@container (min-width: 730px) {
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

@@ -1,0 +1,254 @@
+.layout {
+  display: grid;
+  align-items: start;
+  gap: 15px;
+}
+
+.layout > * {
+  min-width: 0;
+}
+
+.section {
+  --notes: #f6a372;
+  --papers: #ac9de9;
+  --syllabi: #81c99b;
+  --slides: #f0c46d;
+  --assignments: #e997ae;
+  --references: #80bdde;
+  --other: #bda997;
+  --unknown: #7dc7be;
+  --unclassified: #98a9c2;
+  padding: clamp(13px, 2.1cqi, 24px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+:global([data-theme="light"]) .section {
+  --notes: #b95121;
+  --papers: #765bc0;
+  --syllabi: #33765a;
+  --slides: #a26a13;
+  --assignments: #a94663;
+  --references: #357597;
+  --other: #887260;
+  --unknown: #387b73;
+  --unclassified: #657892;
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+
+.header h2 {
+  font: 400 clamp(26px, 4.8cqi, 35px) / 1.12 var(--display-font);
+  letter-spacing: -0.04em;
+}
+
+.header h2 + p,
+.detail p,
+.empty p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.total strong {
+  color: var(--ink);
+  font: 400 clamp(25px, 5cqi, 36px) / 1 var(--display-font);
+  letter-spacing: -0.04em;
+}
+
+.rail {
+  display: flex;
+  height: 17px;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.rail span,
+.swatch {
+  --format-color: var(--unknown);
+  background-color: var(--format-color);
+}
+
+.section [data-format="notes"] {
+  --format-color: var(--notes);
+}
+.section [data-format="question_paper"] {
+  --format-color: var(--papers);
+}
+.section [data-format="syllabus"] {
+  --format-color: var(--syllabi);
+}
+.section [data-format="ppt"] {
+  --format-color: var(--slides);
+}
+.section [data-format="assignment"] {
+  --format-color: var(--assignments);
+}
+.section [data-format="reference"] {
+  --format-color: var(--references);
+}
+.section [data-format="other"] {
+  --format-color: var(--other);
+}
+.section [data-format="unclassified"] {
+  --format-color: var(--unclassified);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 3px,
+    #0003 3px 5px
+  );
+}
+
+.rail span {
+  min-width: 0;
+  flex-basis: 0;
+  opacity: 0.76;
+}
+
+.rail span[data-selected="true"] {
+  opacity: 1;
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+.formats {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 13px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(49px, 15%) minmax(52px, 15%);
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+label.line {
+  cursor: pointer;
+}
+
+label.line:hover {
+  background: var(--hover-panel);
+}
+
+.line[data-selected="true"] {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--soft-panel));
+}
+
+.line:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.columnNames {
+  min-height: 26px;
+  padding-block: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.formatName {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.line > span:nth-last-child(-n + 2) {
+  text-align: right;
+}
+
+.formatCount,
+.share {
+  font-variant-numeric: tabular-nums;
+}
+
+.formatCount {
+  font-weight: 700;
+}
+
+.share {
+  color: var(--muted);
+}
+
+.detail,
+.empty {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.detail a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.detail a:hover {
+  text-decoration: underline;
+}
+
+.detail svg,
+.empty svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.empty > svg {
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+
+.empty h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+@container (min-width: 825px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+}
