@@ -1,26 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const studentId = searchParams.get('student_id');
-  const supabase = createServiceClient();
-
+export async function GET() {
   try {
-    // Attempt to query Supabase attendance_records if table exists
-    const { data: records, error } = await supabase
-      .from('attendance_records')
-      .select(`
-        id,
-        lecture_date,
-        slot_time,
-        status,
-        subject_id,
-        subjects (id, name, code)
-      `)
-      .order('lecture_date', { ascending: false });
-
-    // Fallback / seed curriculum subjects for realistic college attendance
+    // The attendance overview currently serves sample records.
     const sampleSubjects = [
       { id: 'sub-1', name: 'Design & Analysis of Algorithms', code: 'CS501', attended: 34, total: 38 },
       { id: 'sub-2', name: 'Database Management Systems', code: 'CS502', attended: 29, total: 34 },
@@ -94,7 +77,7 @@ export async function GET(request: Request) {
       recentLogs,
       enrolledStudents,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Attendance API error:', error);
     return NextResponse.json({ error: 'Failed to fetch attendance' }, { status: 500 });
   }
