@@ -1,3 +1,4 @@
+import { fileIssue } from '@/lib/upload-file';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 
@@ -20,31 +21,19 @@ export async function POST(request: NextRequest) {
     }
 
     const formData = await request.formData();
-    const file = formData.get('file') as File;
-    const title = formData.get('title') as string;
+    const file = formData.get('file');
+    const title = formData.get('title');
     const subjectId = formData.get('subject_id') as string;
     const supersedesResourceId = formData.get('supersedes_resource_id') as string | null;
 
-    if (!file || !title) {
-      return NextResponse.json({ error: 'File and title are required' }, { status: 400 });
+    if (!(file instanceof File) || formData.getAll('file').length !== 1 ||
+        typeof title !== 'string' || !title.trim()) {
+      return NextResponse.json({ error: 'Choose one file and enter a title.' }, { status: 400 });
     }
 
-    // Validate file type (§35)
-    const allowedTypes = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'image/png',
-      'image/jpeg',
-    ];
-    
-    if (!allowedTypes.includes(file.type)) {
-      return NextResponse.json({ error: 'Unsupported file type. Allowed: PDF, DOCX, PPTX, PNG, JPG' }, { status: 415 });
-    }
-
-    // Validate file size (25MB cap)
-    if (file.size > 25 * 1024 * 1024) {
-      return NextResponse.json({ error: 'File too large. Maximum size: 25MB' }, { status: 413 });
+    const issue = fileIssue(file);
+    if (issue) {
+      return NextResponse.json({ error: issue.message }, { status: issue.status });
     }
 
     // Upload to Supabase Storage

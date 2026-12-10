@@ -1,0 +1,43 @@
+const types = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+};
+export const accept = Object.keys(types)
+  .map((ext) => "." + ext)
+  .join(",");
+export const maxBytes = 25 * 1024 * 1024;
+export function expectedType(name: string) {
+  const ext = name.match(/\.([^.]+)$/)?.[1].toLowerCase();
+  return ext && Object.hasOwn(types, ext)
+    ? types[ext as keyof typeof types]
+    : undefined;
+}
+export function fileIssue(file: File) {
+  if (!file.size)
+    return {
+      status: 400,
+      message: "This file is empty. Choose a file with content.",
+    };
+  if (file.size > maxBytes)
+    return {
+      status: 413,
+      message: "This file exceeds 25 MB. Choose a smaller file.",
+    };
+  const expected = expectedType(file.name);
+  if (!expected)
+    return {
+      status: 415,
+      message: "Choose a PDF, DOCX, PPTX, PNG or JPEG file.",
+    };
+  if (file.type.toLowerCase() !== expected)
+    return {
+      status: 415,
+      message:
+        "The file type doesn’t match its extension. Export it again in a supported format.",
+    };
+  return null;
+}

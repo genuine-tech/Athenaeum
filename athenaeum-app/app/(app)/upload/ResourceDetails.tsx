@@ -1,0 +1,249 @@
+import { useEffect, useState } from "react";
+import { BookOpen, ChevronDown, History, Link2, Type } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import styles from "./details.module.css";
+
+type Subject = { id: string; name: string; code: string | null };
+type OlderResource = {
+  id: string;
+  title: string;
+  resource_type: string | null;
+};
+
+type Options<T> =
+  { state: "loading" } | { state: "error" } | { state: "ready"; items: T[] };
+
+type Props = {
+  title: string;
+  subjectId: string;
+  versionId: string;
+  disabled: boolean;
+  onTitleChange: (title: string) => void;
+  onSubjectChange: (subjectId: string) => void;
+  onVersionChange: (versionId: string) => void;
+};
+
+export default function ResourceDetails({
+  title,
+  subjectId,
+  versionId,
+  disabled,
+  onTitleChange,
+  onSubjectChange,
+  onVersionChange,
+}: Props) {
+  const [subjects, setSubjects] = useState<Options<Subject>>({
+    state: "loading",
+  });
+  const [subjectRetry, setSubjectRetry] = useState(0);
+  const [versionsRequested, setVersionsRequested] = useState(false);
+  const [versionRetry, setVersionRetry] = useState(0);
+  const [versionResult, setVersionResult] = useState<{
+    subjectId: string;
+    options: Options<OlderResource>;
+  } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadSubjects() {
+      const { data, error } = await createClient()
+        .from("subjects")
+        .select("id, name, code")
+        .order("name")
+        .abortSignal(controller.signal);
+
+      if (!controller.signal.aborted) {
+        setSubjects(
+          error ? { state: "error" } : { state: "ready", items: data ?? [] },
+        );
+      }
+    }
+    void loadSubjects();
+    return () => controller.abort();
+  }, [subjectRetry]);
+
+  useEffect(() => {
+    if (!versionsRequested) return;
+    const controller = new AbortController();
+
+    async function loadVersions() {
+      let query = createClient()
+        .from("resources")
+        .select("id, title, resource_type")
+        .eq("status", "ready");
+      if (subjectId) query = query.eq("subject_id", subjectId);
+
+      const { data, error } = await query
+        .order("created_at", { ascending: false })
+        .limit(25)
+        .abortSignal(controller.signal);
+
+      if (!controller.signal.aborted) {
+        setVersionResult({
+          subjectId,
+          options: error
+            ? { state: "error" }
+            : { state: "ready", items: data ?? [] },
+        });
+      }
+    }
+    void loadVersions();
+    return () => controller.abort();
+  }, [subjectId, versionRetry, versionsRequested]);
+
+  const versions =
+    versionResult?.subjectId === subjectId ? versionResult.options : null;
+  const versionChoices = versions?.state === "ready" ? versions.items : [];
+  const selectedVersion = versionChoices.find(
+    (resource) => resource.id === versionId,
+  );
+  const subjectChoices = subjects.state === "ready" ? subjects.items : [];
+  const subjectHelp =
+    subjects.state === "loading"
+      ? "Loading subjects. Automatic detection is available."
+      : subjects.state === "error"
+        ? "Subjects couldn't load. Automatic detection is available."
+        : !subjectChoices.length
+          ? "No subjects are listed yet. Athenaeum will try to detect the subject."
+          : "Choose a subject or let Athenaeum detect it from the file.";
+  const versionHelp =
+    !versions || versions.state === "loading"
+      ? "Loading recent resources..."
+      : versions.state === "error"
+        ? "Older resources couldn't load."
+        : versionChoices.length
+          ? "Showing up to 25 recent resources ready to replace."
+          : subjectId
+            ? "No published resources are available for this subject."
+            : "No published resources are available to replace.";
+
+  return (
+    <section
+      className={styles.details}
+      aria-labelledby="resource-details-heading"
+    >
+      <h2 id="resource-details-heading">Resource details</h2>
+      <div className={styles.fields}>
+        <div className={styles.field}>
+          <label htmlFor="resource-title">Title</label>
+          <div className={styles.control}>
+            <Type aria-hidden="true" />
+            <input
+              id="resource-title"
+              type="text"
+              required
+              value={title}
+              disabled={disabled}
+              placeholder="e.g. Thermodynamics lecture notes"
+              onChange={(event) => onTitleChange(event.target.value)}
+            />
+          </div>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="resource-subject">Subject</label>
+          <div className={styles.control}>
+            <BookOpen aria-hidden="true" />
+            <select
+              id="resource-subject"
+              aria-describedby="resource-subject-help"
+              value={subjectId}
+              disabled={disabled}
+              onChange={(event) => {
+                setVersionResult(null);
+                onSubjectChange(event.target.value);
+              }}
+            >
+              <option value="">Detect automatically</option>
+              {subjectChoices.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.code
+                    ? `${subject.name} (${subject.code})`
+                    : subject.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" className={styles.arrow} />
+          </div>
+          <div className={styles.help}>
+            <p id="resource-subject-help" role="status">
+              {subjectHelp}
+            </p>
+            {subjects.state === "error" && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  setSubjects({ state: "loading" });
+                  setSubjectRetry((attempt) => attempt + 1);
+                }}
+              >
+                Retry subjects
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      <details
+        className={styles.version}
+        onToggle={(event) => {
+          if (event.currentTarget.open) setVersionsRequested(true);
+        }}
+      >
+        <summary>
+          <span className={styles.versionIcon}>
+            <History aria-hidden="true" />
+          </span>
+          <span className={styles.versionLabel}>
+            <strong>Replace an older version</strong>
+            <span>{selectedVersion ? selectedVersion.title : "Optional"}</span>
+          </span>
+          <ChevronDown aria-hidden="true" className={styles.disclosure} />
+        </summary>
+        <div className={styles.versionBody}>
+          <div className={styles.field}>
+            <label htmlFor="resource-version">Older resource</label>
+            <div className={styles.control}>
+              <Link2 aria-hidden="true" />
+              <select
+                id="resource-version"
+                aria-describedby="resource-version-help"
+                disabled={disabled || !versionChoices.length}
+                value={versionId}
+                onChange={(event) => onVersionChange(event.target.value)}
+              >
+                <option value="">Keep as a new resource</option>
+                {versionChoices.map((resource) => (
+                  <option key={resource.id} value={resource.id}>
+                    {resource.resource_type
+                      ? `${resource.title} (${resource.resource_type.replaceAll("_", " ")})`
+                      : resource.title}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" className={styles.arrow} />
+            </div>
+            <div className={styles.help}>
+              <p id="resource-version-help" role="status">
+                {selectedVersion
+                  ? "After processing, the library will mark this older resource as superseded."
+                  : versionHelp}
+              </p>
+              {versions?.state === "error" && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    setVersionResult(null);
+                    setVersionRetry((attempt) => attempt + 1);
+                  }}
+                >
+                  Retry older resources
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+  );
+}

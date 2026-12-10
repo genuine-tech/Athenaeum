@@ -1,0 +1,327 @@
+.waiting,
+.problem {
+  margin-top: 22px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.waiting {
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+  color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--accent) 27%, var(--line));
+}
+
+.track {
+  height: 4px;
+  overflow: hidden;
+  margin-top: 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg));
+}
+
+.track span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .track span {
+    animation: sweep 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(270%);
+    }
+  }
+}
+
+.problem {
+  display: flex;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+  background: color-mix(in srgb, var(--danger) 7%, var(--bg));
+  color: var(--danger);
+}
+
+.problem > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.problem a {
+  display: inline-block;
+  margin-top: 5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 650;
+}
+
+.receipt {
+  border-radius: inherit;
+  padding: clamp(16px, 5vw, 38px);
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      color-mix(in srgb, var(--action) 12%, transparent),
+      transparent 62%
+    ),
+    var(--panel);
+  color: var(--ink);
+}
+
+.receiptTop {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.receiptIcon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--action) 15%, var(--panel));
+  color: var(--accent);
+}
+
+.receiptIcon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.receipt h2 {
+  font: 400 clamp(30px, 5vw, 43px)/1.1 var(--display-font);
+  letter-spacing: -0.035em;
+  scroll-margin-block-start: 24px;
+}
+
+.receipt h2:focus {
+  outline: none;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 24px 18px;
+  padding: 12px 15px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.fileRow > svg {
+  color: var(--accent);
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+
+.fileRow > div {
+  flex: 1 1 8rem;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.fileRow strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.fileRow span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fileRow a,
+.actions > *,
+.vault {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.fileRow a,
+.vault {
+  color: var(--muted);
+}
+
+.fileRow a:hover,
+.vault:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fileRow a svg,
+.actions svg,
+.vault svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.actions > * {
+  border-radius: var(--control-radius);
+  padding-inline: 10px;
+}
+
+.actions .primary {
+  color: var(--action-ink);
+  background: var(--action);
+}
+
+.actions .primary:hover {
+  filter: brightness(1.07);
+}
+
+.actions .secondary {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.actions .secondary:hover {
+  border-color: var(--accent);
+}
+
+.vault {
+  display: flex;
+  width: fit-content;
+  margin: 8px auto 0;
+}
+
+@media (max-width: 400px) {
+  .fileRow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 3px;
+  }
+
+  .fileRow a {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.submit:disabled,
+.submit[aria-disabled="true"] {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.classification {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 0 2px 16px;
+}
+
+.classificationMessage {
+  display: grid;
+  justify-items: start;
+  flex: 1 1 200px;
+  gap: 6px;
+}
+
+.classificationMessage p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.classificationLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.classificationLabel[data-tone="pending"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+
+.classificationLabel[data-tone="ready"] {
+  --status-ready: #72deb1;
+  color: var(--status-ready);
+  background: color-mix(in srgb, var(--status-ready) 9%, var(--panel));
+  border-color: color-mix(in srgb, var(--status-ready) 25%, var(--line));
+}
+
+:global([data-theme="light"]) .classificationLabel[data-tone="ready"] {
+  --status-ready: #166b4b;
+}
+
+.classificationLabel svg,
+.checkAgain svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.checkAgain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  padding-inline: 11px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.checkAgain:hover {
+  border-color: var(--accent);
+}
