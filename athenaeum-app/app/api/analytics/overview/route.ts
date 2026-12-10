@@ -1,95 +1,142 @@
-import { NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { NextResponse } from "next/server";
+import {
+  coverageTarget,
+  type AnalyticsOverviewData,
+  type CoverageGap,
+} from "@/lib/analytics-overview";
+import { createServiceClient } from "@/lib/supabase/server";
 
-// F-10: Faculty Analytics Dashboard
-export async function GET() {
-  const supabase = createServiceClient();
+type SubjectRow = Omit<CoverageGap, "resource_count">;
 
+interface ResourceRow {
+  id: string;
+  status: string | null;
+  subject_id: string | null;
+  resource_type: string | null;
+  created_at: string | null;
+}
+
+const pageSize = 500;
+const sevenDays = 7 * 24 * 60 * 60 * 1000;
+
+async function readPages<Row extends { id: string }>(
+  readPage: (
+    after: string | undefined,
+  ) => PromiseLike<{ data: Row[] | null; error: unknown }>,
+) {
+  const rows: Row[] = [];
+  let after: string | undefined;
+
+  while (true) {
+    const { data, error } = await readPage(after);
+    if (error || !data) throw new Error("Analytics query failed");
+    if (data.length === 0) return rows;
+
+    const lastId = data[data.length - 1].id;
+    if (after !== undefined && lastId <= after)
+      throw new Error("Analytics cursor did not advance");
+    rows.push(...data);
+    after = lastId;
+  }
+}
+
+export async function GET(request: Request) {
   try {
-    // Total resources by status
-    const { data: resourcesByStatus } = await supabase
-      .from('resources')
-      .select('status');
+    const supabase = createServiceClient();
+    const now = Date.now();
 
-    const statusCounts: Record<string, number> = {};
-    (resourcesByStatus || []).forEach((r: { status: string }) => {
-      statusCounts[r.status] = (statusCounts[r.status] || 0) + 1;
-    });
+    const [resources, subjects] = await Promise.all([
+      readPages<ResourceRow>((after) => {
+        const query = supabase
+          .from("resources")
+          .select("id,status,subject_id,resource_type,created_at")
+          .order("id")
+          .limit(pageSize)
+          .abortSignal(request.signal);
+        return after ? query.gt("id", after) : query;
+      }),
+      readPages<SubjectRow>((after) => {
+        const query = supabase
+          .from("subjects")
+          .select("id,name,code,department")
+          .order("id")
+          .limit(pageSize)
+          .abortSignal(request.signal);
+        return after ? query.gt("id", after) : query;
+      }),
+    ]);
 
-    // Resources per subject
-    const { data: resourcesBySubject } = await supabase
-      .from('resources')
-      .select('subject_id, subjects(name)')
-      .eq('status', 'ready');
+    const statusCounts = new Map<string, number>();
+    const subjectCounts = new Map<string, number>();
+    const typeCounts = new Map<string, number>();
+    let recentUploads = 0;
 
-    const subjectCounts: Record<string, { name: string; count: number }> = {};
-    ((resourcesBySubject as any[]) || []).forEach((r: any) => {
-      if (r.subject_id) {
-        const subjectName = Array.isArray(r.subjects) ? r.subjects[0]?.name : r.subjects?.name;
-        if (!subjectCounts[r.subject_id]) {
-          subjectCounts[r.subject_id] = { 
-            name: subjectName || 'Unknown', 
-            count: 0 
-          };
-        }
-        subjectCounts[r.subject_id].count++;
+    for (const resource of resources) {
+      if (resource.status) {
+        statusCounts.set(
+          resource.status,
+          (statusCounts.get(resource.status) ?? 0) + 1,
+        );
       }
-    });
+      const createdAt =
+        resource.created_at === null ? NaN : Date.parse(resource.created_at);
+      if (createdAt >= now - sevenDays && createdAt <= now) recentUploads += 1;
 
-    // Coverage gaps — subjects with fewer than 3 resources
-    const { data: allSubjects } = await supabase
-      .from('subjects')
-      .select('id, name, code, department');
+      if (resource.status !== "ready") continue;
+      if (resource.subject_id) {
+        subjectCounts.set(
+          resource.subject_id,
+          (subjectCounts.get(resource.subject_id) ?? 0) + 1,
+        );
+      }
+      if (resource.resource_type) {
+        typeCounts.set(
+          resource.resource_type,
+          (typeCounts.get(resource.resource_type) ?? 0) + 1,
+        );
+      }
+    }
 
-    const coverageGaps = (allSubjects || [])
-      .map(subject => ({
+    const coverageGaps = subjects
+      .map((subject) => ({
         ...subject,
-        resource_count: subjectCounts[subject.id]?.count || 0,
+        resource_count: subjectCounts.get(subject.id) ?? 0,
       }))
-      .filter(s => s.resource_count < 3)
-      .sort((a, b) => a.resource_count - b.resource_count);
+      .filter((subject) => subject.resource_count < coverageTarget)
+      .sort(
+        (a, b) =>
+          a.resource_count - b.resource_count || a.name.localeCompare(b.name),
+      );
 
-    // Recent activity (last 7 days)
-    const weekAgo = new Date();
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    
-    const { count: recentUploads } = await supabase
-      .from('resources')
-      .select('*', { count: 'exact', head: true })
-      .gte('created_at', weekAgo.toISOString());
-
-    // Resource types distribution
-    const { data: typeDistribution } = await supabase
-      .from('resources')
-      .select('resource_type')
-      .eq('status', 'ready');
-
-    const typeCounts: Record<string, number> = {};
-    (typeDistribution || []).forEach((r: { resource_type: string }) => {
-      if (r.resource_type) {
-        typeCounts[r.resource_type] = (typeCounts[r.resource_type] || 0) + 1;
-      }
-    });
-
-    // Pending moderation count
-    const { count: pendingCount } = await supabase
-      .from('resources')
-      .select('*', { count: 'exact', head: true })
-      .in('status', ['pending_approval', 'needs_review']);
-
-    return NextResponse.json({
-      totalResources: (resourcesByStatus || []).length,
-      readyResources: statusCounts['ready'] || 0,
-      pendingModeration: pendingCount || 0,
-      recentUploads: recentUploads || 0,
-      subjectCounts: Object.values(subjectCounts),
+    const overview: AnalyticsOverviewData = {
+      loadedAt: new Date().toISOString(),
+      totalResources: resources.length,
+      readyResources: statusCounts.get("ready") ?? 0,
+      pendingModeration:
+        (statusCounts.get("pending_approval") ?? 0) +
+        (statusCounts.get("needs_review") ?? 0),
+      recentUploads,
+      totalSubjects: subjects.length,
       coverageGaps,
-      typeCounts,
-      typeDistribution: typeCounts,
-      statusCounts,
+      typeDistribution: Object.fromEntries(typeCounts),
+    };
+
+    const subjectNames = new Map(subjects.map(({ id, name }) => [id, name]));
+    return NextResponse.json({
+      ...overview,
+      statusCounts: Object.fromEntries(statusCounts),
+      typeCounts: overview.typeDistribution,
+      subjectCounts: Array.from(subjectCounts, ([id, count]) => ({
+        name: subjectNames.get(id) ?? "Unknown",
+        count,
+      })),
     });
-  } catch (error) {
-    console.error('Analytics error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  } catch {
+    if (!request.signal.aborted)
+      console.error("Analytics overview could not be loaded");
+    return NextResponse.json(
+      { error: "Analytics could not be loaded" },
+      { status: 503 },
+    );
   }
 }
