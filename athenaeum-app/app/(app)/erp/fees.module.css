@@ -1,0 +1,240 @@
+.fees {
+  display: grid;
+  gap: 16px;
+  container-type: inline-size;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance,
+.panel {
+  --pad: clamp(13px, 2.6vw, 25px);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding: var(--pad);
+  background:
+    radial-gradient(
+      ellipse at 10% 0%,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 70%
+    ),
+    var(--panel);
+}
+
+.balance h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.balance h3 svg,
+.receipt svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--accent);
+}
+
+.total {
+  margin-block: 7px 5px;
+  font: 400 clamp(33px, 6vw, 53px)/1.08 var(--display-font);
+  letter-spacing: -0.035em;
+}
+
+.balanceAside,
+.chargeMain p,
+.paymentDetails,
+.empty,
+.receipt > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.balanceAside {
+  display: grid;
+  gap: 4px;
+}
+
+.balanceAside strong {
+  color: var(--ink);
+}
+
+.panel > h3 {
+  padding: 14px var(--pad);
+  border-bottom: 1px solid var(--line);
+  font: 400 clamp(23px, 3.6vw, 30px)/1.13 var(--display-font);
+  letter-spacing: -0.035em;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.charge,
+.transaction {
+  display: grid;
+  align-items: center;
+  gap: 7px 12px;
+  padding: 12px var(--pad);
+}
+
+.charge + .charge,
+.transaction + .transaction {
+  border-top: 1px solid var(--line);
+}
+
+.charge {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr);
+}
+
+.chargeMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  color: var(--accent);
+}
+
+.icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.charge h4,
+.transaction h4 {
+  font-weight: 650;
+  font-size: 15px;
+  line-height: 1.33;
+}
+
+.chargeMain p {
+  margin-top: 3px;
+}
+
+.chargeValue,
+.transactionValue {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  text-align: end;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.status {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+
+.status[data-tone="settled"] {
+  --status-ink: #77d8ad;
+  background: color-mix(in srgb, var(--status-ink) 8%, var(--bg));
+  border-color: color-mix(in srgb, var(--status-ink) 27%, var(--line));
+  color: var(--status-ink);
+}
+
+:global([data-theme="light"]) .status[data-tone="settled"] {
+  --status-ink: #176447;
+}
+
+.status[data-tone="pending"] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  color: var(--accent);
+}
+
+.status[data-tone="issue"] {
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg));
+  color: var(--danger);
+}
+
+.receipt {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.receipt button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.receipt button:hover {
+  border-color: var(--accent);
+}
+
+.transaction {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.5fr);
+}
+
+.paymentDetails {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 11px;
+  margin-top: 4px;
+}
+
+.empty {
+  padding: 15px var(--pad);
+}
+
+@container (min-width: 620px) {
+  .balanceAside {
+    text-align: end;
+  }
+
+  .charge {
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, 0.54fr) minmax(
+        8rem,
+        0.48fr
+      );
+  }
+
+  .receipt {
+    grid-column: 3;
+  }
+}

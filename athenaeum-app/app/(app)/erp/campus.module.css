@@ -1,0 +1,236 @@
+.page {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-bottom: 64px;
+}
+
+.page .masthead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block: clamp(12px, 2vw, 26px) 24px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+
+.masthead h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(40px, 6vw, 68px);
+  letter-spacing: -0.054em;
+  line-height: 1;
+}
+
+.masthead em {
+  color: var(--accent);
+}
+
+.masthead p {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.related {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.related a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  padding-inline: 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.related a svg:last-child {
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.related a:hover {
+  border-color: var(--accent);
+}
+
+.related svg,
+.navigation svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--accent);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 3vw, 36px);
+}
+
+.navigation {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--panel);
+}
+
+.navigation ul {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.navigation li {
+  min-width: 0;
+}
+
+.navigation a {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 46px;
+  padding: 7px 10px 7px 12px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--muted);
+  border-radius: 9px;
+  text-decoration: none;
+}
+
+.navigation a svg {
+  color: currentColor;
+}
+
+.navigation a:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+}
+
+.navigation a[aria-current="location"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+
+.navigation a[aria-current="location"]::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.count {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  min-width: 21px;
+  min-height: 21px;
+  padding-inline: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--bg);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.content {
+  min-width: 0;
+}
+
+.content > h2 {
+  margin-bottom: 15px;
+  color: var(--ink);
+  font: 400 clamp(27px, 3.4vw, 37px)/1.15 var(--display-font);
+  letter-spacing: -0.035em;
+}
+
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 38px 14px;
+  min-height: 150px;
+  text-align: center;
+}
+
+.state svg {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+
+.state strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.state p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.state button {
+  min-height: 44px;
+  margin-top: 5px;
+  padding-inline: 16px;
+  border-radius: var(--control-radius);
+  background: var(--action);
+  color: var(--action-ink);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (max-width: 920px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .navigation ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .page .masthead {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 18px;
+    margin-bottom: 16px;
+  }
+
+  .related {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .navigation ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .navigation a {
+    gap: 6px;
+  }
+}

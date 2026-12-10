@@ -67,6 +67,7 @@ export async function GET(request: Request) {
     const gradesData = {
       cgpa: 8.74,
       totalCreditsEarned: 104,
+      degreeCreditsRequired: 160,
       totalSemesters: 5,
       currentSemester: 5,
       semesters: [

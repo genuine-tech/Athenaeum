@@ -1,0 +1,451 @@
+.library {
+  display: grid;
+  gap: 15px;
+  container-type: inline-size;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.demo {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.metrics,
+.loans,
+.catalogue,
+.empty {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--panel);
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.metrics > div {
+  padding: 12px clamp(10px, 2.5vw, 20px);
+}
+
+.metrics > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+
+.metrics dt,
+.due > span {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.metrics dd {
+  margin-top: 4px;
+  font: 400 clamp(23px, 3.7vw, 32px)/1.15 var(--display-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics dd span {
+  color: var(--muted);
+  font-size: 0.65em;
+}
+
+.loanSummary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+  padding: 10px 15px;
+  list-style: none;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.loanSummary::-webkit-details-marker {
+  display: none;
+}
+
+.loanSummary:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.loanSummary svg,
+.action svg,
+.shelf svg,
+.empty svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--accent);
+}
+
+.loanSummary .arrow {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+
+.loans[open] .arrow {
+  transform: rotate(180deg);
+}
+
+.loanCount {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.loanList,
+.bookList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.loan,
+.book {
+  display: grid;
+  gap: 9px 15px;
+  min-width: 0;
+  padding: 13px clamp(12px, 2.5vw, 20px);
+}
+
+.loan,
+.book + .book {
+  border-top: 1px solid var(--line);
+}
+
+.loanInfo p,
+.author,
+.shelf,
+.noLoans,
+.unavailable {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.loanInfo p:last-child {
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.loan h4,
+.book h4 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.loanAction,
+.bookAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+}
+
+.loanAction {
+  justify-content: space-between;
+}
+
+.due {
+  display: grid;
+  line-height: 1.3;
+  font-size: 14px;
+}
+
+.action {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.action[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.action:not([aria-disabled]):hover {
+  border-color: var(--accent);
+}
+
+.catalogHead {
+  padding: 16px clamp(12px, 2.5vw, 20px);
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.catalogHead h3 {
+  color: var(--ink);
+  font: 400 clamp(25px, 4vw, 32px)/1.12 var(--display-font);
+  letter-spacing: -0.035em;
+}
+
+.filters {
+  display: grid;
+  gap: 8px 11px;
+  margin-top: 12px;
+}
+
+.filters label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.filters label:not(.check) {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.inputWrap {
+  display: grid;
+  position: relative;
+  align-items: center;
+}
+
+.inputWrap svg {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  left: 11px;
+  pointer-events: none;
+}
+
+.categoryControl svg {
+  left: auto;
+  right: 11px;
+}
+
+.inputWrap :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 9px 6px 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 450;
+}
+
+.inputWrap input::placeholder {
+  color: var(--muted);
+}
+
+.inputWrap select {
+  appearance: none;
+  padding: 6px 30px 6px 10px;
+  text-overflow: ellipsis;
+}
+
+.check {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.resultsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 47px;
+  padding-inline: clamp(12px, 2.5vw, 20px);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.resultsHeader button {
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.resultsHeader button:hover {
+  text-decoration: underline;
+}
+
+.bookMain {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bookIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  color: var(--accent);
+}
+
+.bookIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.bookInfo {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.category {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.shelf p {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.shelf svg {
+  margin-top: 2px;
+  width: 13px;
+  height: 13px;
+}
+
+.shelf div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.stock {
+  width: fit-content;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.stock[data-available="true"] {
+  --stock-ink: #77d8ad;
+  background: color-mix(in srgb, var(--stock-ink) 7%, var(--bg));
+  border-color: color-mix(in srgb, var(--stock-ink) 30%, var(--line));
+  color: var(--stock-ink);
+}
+
+:global([data-theme="light"]) .stock[data-available="true"] {
+  --stock-ink: #176447;
+}
+
+.book > div[role="status"]:empty,
+.loan > div[role="status"]:empty {
+  position: absolute;
+}
+
+.feedback,
+.error {
+  font-size: 13px;
+}
+
+.feedback {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.empty,
+.noLoans {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 17px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.catalogue .empty {
+  border: 0;
+  border-radius: 0 0 14px 14px;
+}
+
+@container (min-width: 620px) {
+  .filters {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .book,
+  .loan {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .bookMain,
+  .shelf,
+  .loanInfo {
+    grid-column: 1;
+  }
+
+  .bookAction,
+  .loanAction {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-items: flex-end;
+    flex-direction: column;
+  }
+
+  .bookAction {
+    gap: 6px;
+  }
+
+  .due {
+    text-align: end;
+  }
+}

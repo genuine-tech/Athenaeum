@@ -1,0 +1,276 @@
+.timetable {
+  display: grid;
+  gap: 18px;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+}
+
+.days button {
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.days button:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.days button[aria-pressed="true"] {
+  color: var(--action-ink);
+  background: var(--action);
+}
+
+.agenda {
+  --agenda-padding: clamp(12px, 2.5vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.agendaHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 17px var(--agenda-padding);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  border-radius: 16px 16px 0 0;
+}
+
+.agendaTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.agendaTitle svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+  flex: none;
+}
+
+.agendaTitle h3 {
+  margin: 0;
+  font: 400 clamp(23px, 3vw, 29px)/1.1 var(--display-font);
+  letter-spacing: -0.035em;
+}
+
+.count {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sessions {
+  padding-inline: var(--agenda-padding);
+  margin: 0;
+  list-style: none;
+}
+
+.session {
+  --time-width: 93px;
+  display: grid;
+  grid-template-columns: var(--time-width) minmax(0, 1fr) auto;
+  column-gap: 19px;
+  align-items: center;
+}
+
+.session + .session {
+  border-top: 1px solid var(--line);
+}
+
+.timeBand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 3px;
+  padding-block: 19px;
+  padding-inline-end: 10px;
+  border-inline-end: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.timeBand::after {
+  position: absolute;
+  content: "";
+  inset: 25px -4px auto auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  outline: 3px solid var(--panel);
+}
+
+.start {
+  color: var(--ink);
+  font-size: clamp(17px, 2.2vw, 21px);
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.end,
+.unset {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sessionInfo {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding-block: 18px;
+  overflow-wrap: anywhere;
+}
+
+.sessionInfo h4 {
+  color: var(--ink);
+  font-size: clamp(16px, 2.3vw, 19px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.tags,
+.metadata {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tags {
+  gap: 5px 8px;
+}
+
+.code {
+  color: var(--muted);
+  font-family: var(--font-geist-mono, ui-monospace), monospace;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+}
+
+.kind {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  border-radius: 6px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.metadata {
+  gap: 4px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.metadata > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.metadata svg {
+  position: relative;
+  top: 2px;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--accent);
+}
+
+.notes {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.notes svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--accent);
+}
+
+.notes svg:last-child {
+  width: 12px;
+  height: 12px;
+}
+
+.notes:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.empty {
+  padding: 28px var(--agenda-padding);
+  color: var(--muted);
+  font-size: 15px;
+}
+
+@media (max-width: 620px) {
+  .days {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .session {
+    --time-width: 66px;
+    grid-template-columns: var(--time-width) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+
+  .timeBand {
+    grid-row: span 2;
+  }
+
+  .start,
+  .end {
+    white-space: nowrap;
+  }
+
+  .end {
+    font-size: 12px;
+  }
+
+  .sessionInfo {
+    padding-bottom: 8px;
+  }
+
+  .notes {
+    grid-column: 2;
+    margin-bottom: 14px;
+    background: transparent;
+  }
+}

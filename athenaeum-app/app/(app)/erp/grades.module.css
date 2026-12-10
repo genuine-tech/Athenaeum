@@ -1,0 +1,418 @@
+.grades {
+  display: grid;
+  gap: 18px;
+  container-type: inline-size;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary,
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  min-width: 0;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.summary > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px clamp(12px, 2.5vw, 22px);
+}
+
+.summary > div + div:not(:nth-child(2)) {
+  border-inline-start: 1px solid var(--line);
+}
+
+.summary .lead {
+  grid-column: 1 / -1;
+  border-bottom: 1px solid var(--line);
+  border-radius: 15px 15px 0 0;
+  background:
+    radial-gradient(
+      ellipse at 15% 0%,
+      color-mix(in srgb, var(--accent) 13%, transparent),
+      transparent 80%
+    ),
+    var(--panel);
+}
+
+.summary dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.summary dt svg,
+.panelHeader svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+
+.summary dd {
+  font: 400 clamp(26px, 5vw, 37px)/1.05 var(--display-font);
+  letter-spacing: -0.04em;
+}
+
+.lead dd {
+  color: var(--accent);
+  font-size: clamp(40px, 6vw, 53px);
+}
+
+.summary dd span {
+  font: 500 13px/1.2 var(--font-geist-sans, system-ui);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.credits {
+  display: block;
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 99px;
+  margin-top: 4px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg));
+}
+
+.credits::-webkit-progress-bar {
+  border-radius: 99px;
+  background: transparent;
+}
+
+.credits::-webkit-progress-value {
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+.credits::-moz-progress-bar {
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 14px var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+
+.panel {
+  --pad: clamp(12px, 2.5vw, 22px);
+}
+
+.panelHeader h3 {
+  font: 400 clamp(22px, 3.8vw, 29px)/1.12 var(--display-font);
+  letter-spacing: -0.035em;
+}
+
+.panelHeader p,
+.empty,
+.scale,
+.plannerControl p,
+.projection p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.panelHeader p {
+  flex: none;
+}
+
+.empty {
+  padding: 18px var(--pad);
+}
+
+.semesters {
+  padding: 6px var(--pad) 10px;
+}
+
+.semesters li {
+  display: grid;
+  grid-template-columns: auto minmax(20px, 1fr) 4.5ch 5ch;
+  align-items: center;
+  gap: clamp(7px, 1.5vw, 14px);
+  min-height: 36px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.semesters strong {
+  color: var(--ink);
+}
+
+.semesterCredits {
+  text-align: end;
+}
+
+.bar {
+  display: block;
+  height: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.marksheet {
+  position: relative;
+  width: 100%;
+  font-size: 14px;
+}
+
+.marksheet thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.marksheet,
+.marksheet tbody {
+  display: block;
+}
+
+.marksheet tbody tr {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px var(--pad);
+}
+
+.marksheet tbody tr + tr {
+  border-top: 1px solid var(--line);
+}
+
+.marksheet th,
+.marksheet td {
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.course {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 2px;
+}
+
+.course span {
+  font:
+    500 11px/1.4 ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+
+.course strong {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.cellLabel {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.total {
+  font-weight: 700;
+}
+
+.grade,
+.result {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.grade {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+.result {
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.result[data-passed="true"] {
+  --passed: #77d8ad;
+  color: var(--passed);
+  border-color: color-mix(in srgb, var(--passed) 35%, var(--line));
+  background: color-mix(in srgb, var(--passed) 8%, var(--bg));
+}
+
+:global([data-theme="light"]) .result[data-passed="true"] {
+  --passed: #176447;
+}
+
+.planner {
+  display: grid;
+  gap: 14px;
+  padding: 14px var(--pad);
+}
+
+.sliderLabel,
+.scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.sliderLabel label,
+.projection strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.sliderLabel span {
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.planner input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--action);
+  cursor: pointer;
+}
+
+.plannerControl p {
+  margin-top: 9px;
+}
+
+.projection {
+  min-height: 75px;
+  padding: 12px;
+  align-self: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+}
+
+.projection p {
+  margin-top: 4px;
+}
+
+@container (min-width: 490px) {
+  .summary {
+    grid-template-columns: 1.25fr 1fr 0.8fr;
+  }
+
+  .summary > div {
+    padding-block: 20px;
+  }
+
+  .summary .lead {
+    grid-column: auto;
+    border-bottom: 0;
+    border-radius: 15px 0 0 15px;
+  }
+
+  .summary > div + div:nth-child(2) {
+    border-inline-start: 1px solid var(--line);
+  }
+
+  .planner {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@container (min-width: 700px) {
+  .marksheet {
+    display: table;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .marksheet thead {
+    display: table-header-group;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--muted);
+  }
+
+  .marksheet tbody {
+    display: table-row-group;
+  }
+
+  .marksheet tbody tr {
+    display: table-row;
+  }
+
+  .marksheet :is(th, td) {
+    padding: 9px 6px;
+  }
+
+  .marksheet :is(th, td):first-child {
+    padding-inline-start: var(--pad);
+  }
+
+  .marksheet :is(th, td):last-child {
+    padding-inline-end: var(--pad);
+  }
+
+  .marksheet thead th {
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .courseColumn {
+    width: 32%;
+  }
+
+  .resultColumn {
+    width: 15%;
+  }
+
+  .course {
+    display: table-cell;
+  }
+
+  .course > * {
+    display: block;
+  }
+
+  .cellLabel {
+    display: none;
+  }
+}
