@@ -1,0 +1,151 @@
+.panel {
+  width: 100%;
+  min-width: 0;
+  isolation: isolate;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid #374050;
+  color: #fff4e5;
+  background: radial-gradient(
+    ellipse at 50% 47%,
+    #27233b 0%,
+    #101529 39%,
+    #080e19 75%
+  );
+  box-shadow: 0 16px 52px #0002;
+  --accent: #ffb579;
+}
+.toolbar,
+.footer,
+.footer a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toolbar {
+  padding: 10px 15px 0 22px;
+}
+.toolbar strong {
+  margin-right: auto;
+  font:
+    normal clamp(18px, 2vw, 25px) Georgia,
+    serif;
+}
+.toolbar button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffff0b;
+}
+.sky {
+  width: 100%;
+  aspect-ratio: 1.23;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  overflow: hidden;
+}
+.sky:active {
+  cursor: grabbing;
+}
+.sky > p {
+  padding: 24px;
+}
+.star {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 49px;
+  height: 49px;
+  color: #fff;
+  font: 700 11px monospace;
+  letter-spacing: 0.06em;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 5px #000;
+  touch-action: manipulation;
+}
+.star:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 5px #fff,
+    0 0 12px 4px #7ca5ff,
+    0 0 26px 7px #4567ff88;
+  outline: 1px solid #a7caff88;
+  outline-offset: 4px;
+  margin-bottom: 4px;
+}
+.star[aria-pressed="true"]:before,
+.star:hover:before {
+  background: #fff2cc;
+  outline: 1px solid #ffb563;
+  outline-offset: 6px;
+  box-shadow:
+    0 0 6px white,
+    0 0 14px 5px #ff9029,
+    0 0 26px 10px #ff872b66;
+}
+.star[aria-pressed="true"] {
+  color: #ffd19a;
+}
+.hint {
+  font-size: 12px;
+  color: #c1cadb;
+  padding: 6px 0 16px;
+}
+.footer {
+  padding: 14px 18px;
+  border-top: 1px solid #ffffff20;
+  background: #ffffff06;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.footer select,
+.footer a {
+  min-height: 44px;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.footer select {
+  background: #151e30;
+  border: 1px solid #475268;
+  color: white;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.panel .footer a {
+  background: #ff9856;
+  color: #201406;
+  font-weight: 700;
+  justify-content: center;
+}
+.panel .footer a:hover {
+  background: #ffc08d;
+  color: #201406;
+}
+@media (max-width: 500px) {
+  .sky {
+    aspect-ratio: 1;
+  }
+  .footer > * {
+    width: 100%;
+  }
+  .footer select {
+    flex: auto;
+  }
+  .toolbar {
+    padding-left: 14px;
+  }
+}
+.sky {
+  mix-blend-mode: screen;
+}

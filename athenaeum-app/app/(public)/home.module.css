@@ -1,0 +1,260 @@
+.home {
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+}
+.home svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.home button,
+.home a {
+  cursor: pointer;
+  transition:
+    color 0.18s,
+    background-color 0.18s;
+}
+.home :is(button, a):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.home :is(button, a):hover {
+  color: var(--accent);
+}
+.home main {
+  width: min(1180px, 89%);
+  margin: auto;
+}
+.actions,
+.actions a,
+.art > button,
+.campus a,
+.demo article a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.actions a {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-weight: 650;
+  padding: 0 17px;
+  height: 42px;
+}
+.hero,
+.demo {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
+  gap: 3%;
+}
+.hero {
+  padding: 32px 0 42px;
+}
+.label,
+.art > button {
+  font:
+    600 11px/1.5 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.label:before {
+  content: "";
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+}
+.hero h1,
+.home h2 {
+  font:
+    normal clamp(60px, 7vw, 102px)/1.02 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 26px 0;
+}
+.hero em {
+  color: var(--accent);
+}
+.lead,
+.demo p:not(.label) {
+  color: var(--muted);
+  line-height: 1.75;
+}
+.lead {
+  font-size: clamp(16px, 1.35vw, 19px);
+  max-width: 495px;
+}
+.actions {
+  margin-top: 34px;
+  flex-wrap: wrap;
+}
+.actions a {
+  height: 54px;
+  padding: 0 23px;
+}
+.actions a:first-child {
+  background: #ff9856;
+  color: #201406;
+  border-color: transparent;
+}
+.actions a:first-child:hover {
+  background: #ffb783;
+}
+.actions a + a svg,
+.demo article svg,
+.campus a svg:first-child {
+  color: var(--accent);
+}
+.art {
+  position: relative;
+  text-align: center;
+}
+.art > div {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.art img {
+  width: 100%;
+  mask-image: radial-gradient(ellipse, black 54%, transparent 74%);
+}
+:global([data-theme="light"]) .art img {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: multiply;
+}
+.art > button {
+  margin: -5% auto 0;
+  position: relative;
+  min-height: 44px;
+  color: var(--muted);
+  letter-spacing: 0.09em;
+}
+.demo,
+.campus {
+  border-top: 1px solid var(--line);
+  padding: 70px 0;
+}
+.demo {
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 7%;
+}
+.home h2 {
+  font-size: clamp(39px, 4vw, 58px);
+  margin: 17px 0;
+}
+.topics {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.topics button {
+  border-radius: 25px;
+  padding: 11px 14px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+}
+.topics button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.demo article {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(22px, 3vw, 38px);
+}
+.demo h3 {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.demo article p {
+  display: flex;
+  gap: 14px;
+  margin: 22px 0;
+}
+.demo article p svg {
+  margin-top: 4px;
+}
+.demo article a {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  font-size: 13px;
+}
+.demo article a svg:last-child,
+.campus a svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.campus div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 32px;
+}
+.campus a {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  font-weight: 600;
+}
+@media (max-width: 950px) {
+  .campus div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .actions a {
+    padding: 0 13px;
+  }
+}
+@media (max-width: 760px) {
+  .hero,
+  .demo {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .hero {
+    padding: 48px 0 28px;
+  }
+  .hero h1 {
+    font-size: clamp(48px, 13vw, 78px);
+    margin: 19px 0;
+  }
+  .art {
+    width: min(100%, 460px);
+    margin: auto;
+  }
+  .actions {
+    margin-top: 24px;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .actions a {
+    height: 48px;
+  }
+  .demo,
+  .campus {
+    padding: 42px 0;
+  }
+  .campus div {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .label {
+    font-size: 10px;
+  }
+}
+
+.art > div:has(section) {
+  aspect-ratio: auto;
+}
+.art > div:has(section) + button {
+  margin-top: 8px;
+}

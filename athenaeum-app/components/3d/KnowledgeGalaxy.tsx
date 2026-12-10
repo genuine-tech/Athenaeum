@@ -1,281 +1,263 @@
-'use client';
+"use client";
 
-import React, { useRef, useMemo, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Float, Html, Sphere } from '@react-three/drei';
-import * as THREE from 'three';
-import { useRouter } from 'next/navigation';
+import {
+  Component,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Html, OrbitControls } from "@react-three/drei";
+import { ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
+import * as THREE from "three";
+import WebGL from "three/examples/jsm/capabilities/WebGL.js";
+import s from "./galaxy.module.css";
 
-// Knowledge Node Data
-const knowledgeNodes = [
-  { id: '1', title: 'Data Structures', type: 'Notes', color: '#3B82F6', position: [2.8, 1.2, 0.5] as [number, number, number], icon: '📚' },
-  { id: '2', title: 'DBMS Transactions', type: 'PYQ', color: '#8B5CF6', position: [-2.6, -1.0, 1.2] as [number, number, number], icon: '🎯' },
-  { id: '3', title: 'OS Deadlocks', type: 'Syllabus', color: '#10B981', position: [1.5, -2.2, -0.8] as [number, number, number], icon: '⚡' },
-  { id: '4', title: 'Computer Networks', type: 'Flashcards', color: '#F59E0B', position: [-1.8, 2.0, -1.0] as [number, number, number], icon: '💡' },
-  { id: '5', title: 'Machine Learning', type: 'Quiz', color: '#EC4899', position: [0.2, 2.8, 1.5] as [number, number, number], icon: '🧠' },
-  { id: '6', title: 'Cyber Security', type: 'Reference', color: '#06B6D4', position: [-0.8, -2.5, 1.8] as [number, number, number], icon: '🔒' },
+const topics = [
+  { name: "Machine Learning", label: "ML", angle: 0.85 },
+  { name: "Data Structures", label: "DS", angle: 1.95 },
+  { name: "Computer Networks", label: "CN", angle: 3.05 },
+  { name: "Database Systems", label: "DBMS", angle: 4.14 },
+  { name: "Operating Systems", label: "OS", angle: 5.23 },
+  { name: "Cyber Security", label: "CS", angle: 6.16 },
 ];
 
-// 1. Central Quantum Core (Floating, rotating crystalline sphere with inner core)
-function QuantumCore() {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const innerRef = useRef<THREE.Mesh>(null);
-
-  useFrame((state, delta) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.x += delta * 0.25;
-      meshRef.current.rotation.y += delta * 0.35;
-    }
-    if (innerRef.current) {
-      innerRef.current.rotation.x -= delta * 0.4;
-      innerRef.current.rotation.z += delta * 0.3;
-    }
-  });
-
-  return (
-    <group>
-      {/* Outer Crystalline Facet */}
-      <mesh ref={meshRef}>
-        <icosahedronGeometry args={[1.4, 1]} />
-        <meshStandardMaterial
-          color="#EA580C"
-          emissive="#EA580C"
-          emissiveIntensity={0.25}
-          roughness={0.15}
-          metalness={0.8}
-          wireframe
-        />
-      </mesh>
-
-      {/* Inner Glowing Energy Sphere */}
-      <mesh ref={innerRef}>
-        <sphereGeometry args={[0.95, 32, 32]} />
-        <meshStandardMaterial
-          color="#D97706"
-          emissive="#EA580C"
-          emissiveIntensity={0.8}
-          roughness={0.1}
-          metalness={0.9}
-        />
-      </mesh>
-
-      {/* Point Light inside the Core */}
-      <pointLight color="#EA580C" intensity={4} distance={8} />
-      <pointLight color="#38BDF8" intensity={2} distance={6} />
-    </group>
-  );
+// Seeded positions keep the same sky when the viewer is reopened.
+function starField() {
+  let seed = 71;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const scatter = () => random() + random() + random() - 1.5;
+  const positions: number[] = [],
+    colors: number[] = [],
+    sizes: number[] = [];
+  const warm = new THREE.Color("#ff994b"),
+    cool = new THREE.Color("#809fff");
+  function star(
+    x: number,
+    y: number,
+    z: number,
+    color: THREE.Color,
+    size: number,
+  ) {
+    positions.push(x, y, z);
+    colors.push(color.r, color.g, color.b);
+    sizes.push(size);
+  }
+  for (let i = 0; i < 32000; i++) {
+    const r = 4.65 * Math.pow(random(), 1.2);
+    const theta =
+      ((i % 3) * Math.PI * 2) / 3 +
+      2.45 * Math.log(1 + r) +
+      scatter() * (random() < 0.78 ? 0.42 : 1.6);
+    const spread = 0.065 + r * 0.058;
+    const color = warm
+      .clone()
+      .lerp(cool, THREE.MathUtils.smoothstep(r + scatter(), 1.1, 4))
+      .lerp(new THREE.Color("#fff6da"), random() ** 4);
+    const x = r * Math.cos(theta) + scatter() * spread;
+    const y = r * Math.sin(theta) + scatter() * spread;
+    const z = scatter() * (0.28 + 0.65 * Math.exp(-r * 2));
+    star(x, y, z, color, 0.014 + random() ** 5 * 0.095);
+    // Diffuse dust traces the arms without a second render pass.
+    if (i % 7 === 0) star(x, y, z, color.clone().multiplyScalar(0.09), 0.55);
+  }
+  for (let i = 0; i < 1300; i++)
+    star(
+      scatter() * 11,
+      scatter() * 11,
+      random() * 6 - 4,
+      cool.clone().lerp(warm, random()),
+      0.018 + random() ** 8 * 0.075,
+    );
+  // Broad, overlapping sprites form the luminous central bulge.
+  star(0, 0, 0, warm, 3.6);
+  star(0, 0, 0, warm, 1.6);
+  star(0, 0, 0, new THREE.Color("#fff3cb"), 0.64);
+  return [positions, colors, sizes].map((a) => new Float32Array(a));
 }
 
-// 2. Orbital Rings
-function OrbitalRings() {
-  const ring1Ref = useRef<THREE.Mesh>(null);
-  const ring2Ref = useRef<THREE.Mesh>(null);
-  const ring3Ref = useRef<THREE.Mesh>(null);
+const vertexShader = `
+ attribute float diameter;
+ attribute vec3 tint;
+ uniform float pixels;
+ varying vec3 light;
+ void main(){
+   vec4 eye=modelViewMatrix*vec4(position,1.);
+   gl_Position=projectionMatrix*eye;
+   gl_PointSize=max(1.3,diameter*pixels*projectionMatrix[1][1]/(-2.*eye.z));
+   light=tint;
+ }`;
+const fragmentShader = `
+ varying vec3 light;
+ void main(){
+   vec2 p=gl_PointCoord*2.-1.;
+   float d=dot(p,p);
+   float glow=exp(-5.*d)*.48+exp(-48.*d);
+   gl_FragColor=vec4(light,glow * (1.-smoothstep(.75,1.,d)));
+ }`;
 
-  useFrame((state, delta) => {
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.z += delta * 0.15;
-      ring1Ref.current.rotation.x += delta * 0.08;
-    }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.y += delta * 0.2;
-      ring2Ref.current.rotation.z -= delta * 0.1;
-    }
-    if (ring3Ref.current) {
-      ring3Ref.current.rotation.x -= delta * 0.12;
-      ring3Ref.current.rotation.y += delta * 0.16;
-    }
+function Spiral({ moving }: { moving: boolean }) {
+  const stars = useMemo(() => starField(), []);
+  const cloud = useRef<THREE.Points>(null);
+  const pixels = useThree((state) => state.size.height * state.viewport.dpr);
+  const uniforms = useMemo(() => ({ pixels: { value: pixels } }), [pixels]);
+  useFrame((_, dt) => {
+    if (moving && cloud.current)
+      cloud.current.rotation.z += Math.min(dt, 0.05) * 0.065;
   });
-
   return (
-    <group>
-      <mesh ref={ring1Ref} rotation={[Math.PI / 4, 0, 0]}>
-        <torusGeometry args={[2.8, 0.018, 16, 100]} />
-        <meshStandardMaterial color="#EA580C" emissive="#EA580C" emissiveIntensity={0.5} roughness={0.3} />
-      </mesh>
-
-      <mesh ref={ring2Ref} rotation={[-Math.PI / 3, Math.PI / 6, 0]}>
-        <torusGeometry args={[3.4, 0.015, 16, 100]} />
-        <meshStandardMaterial color="#8B5CF6" emissive="#8B5CF6" emissiveIntensity={0.4} roughness={0.3} />
-      </mesh>
-
-      <mesh ref={ring3Ref} rotation={[Math.PI / 6, -Math.PI / 4, 0]}>
-        <torusGeometry args={[4.0, 0.012, 16, 100]} />
-        <meshStandardMaterial color="#06B6D4" emissive="#06B6D4" emissiveIntensity={0.3} roughness={0.3} />
-      </mesh>
-    </group>
-  );
-}
-
-// 3. Swirling Particle Galaxy Field
-function ParticleField({ count = 800 }: { count?: number }) {
-  const pointsRef = useRef<THREE.Points>(null);
-
-  const [positions, colors] = useMemo(() => {
-    const pos = new Float32Array(count * 3);
-    const col = new Float32Array(count * 3);
-    const colorChoices = [
-      new THREE.Color('#EA580C'),
-      new THREE.Color('#D97706'),
-      new THREE.Color('#8B5CF6'),
-      new THREE.Color('#38BDF8'),
-      new THREE.Color('#FFFFFF'),
-    ];
-
-    for (let i = 0; i < count; i++) {
-      // Spiral galaxy distribution
-      const r = Math.random() * 5 + 1.2;
-      const theta = r * 2.5 + Math.random() * 0.8;
-      const phi = (Math.random() - 0.5) * 1.5;
-
-      pos[i * 3] = r * Math.cos(theta);
-      pos[i * 3 + 1] = r * Math.sin(phi);
-      pos[i * 3 + 2] = r * Math.sin(theta);
-
-      const color = colorChoices[Math.floor(Math.random() * colorChoices.length)];
-      col[i * 3] = color.r;
-      col[i * 3 + 1] = color.g;
-      col[i * 3 + 2] = color.b;
-    }
-    return [pos, col];
-  }, [count]);
-
-  useFrame((state, delta) => {
-    if (pointsRef.current) {
-      pointsRef.current.rotation.y += delta * 0.05;
-      pointsRef.current.rotation.x += delta * 0.02;
-    }
-  });
-
-  return (
-    <points ref={pointsRef}>
+    <points ref={cloud} frustumCulled={false}>
       <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          args={[positions, 3]}
-        />
-        <bufferAttribute
-          attach="attributes-color"
-          args={[colors, 3]}
-        />
+        <bufferAttribute attach="attributes-position" args={[stars[0], 3]} />
+        <bufferAttribute attach="attributes-tint" args={[stars[1], 3]} />
+        <bufferAttribute attach="attributes-diameter" args={[stars[2], 1]} />
       </bufferGeometry>
-      <pointsMaterial
-        size={0.045}
-        vertexColors
+      <shaderMaterial
         transparent
-        opacity={0.8}
+        depthWrite={false}
         blending={THREE.AdditiveBlending}
+        uniforms={uniforms}
+        vertexShader={vertexShader}
+        fragmentShader={fragmentShader}
       />
     </points>
   );
 }
 
-// 4. Interactive Floating Knowledge Node
-function KnowledgeNode({ node }: { node: typeof knowledgeNodes[0] }) {
-  const [hovered, setHovered] = useState(false);
-  const router = useRouter();
-
-  return (
-    <Float speed={2} rotationIntensity={1} floatIntensity={1.5}>
-      <group position={node.position}>
-        <mesh
-          onPointerOver={() => setHovered(true)}
-          onPointerOut={() => setHovered(false)}
-          onClick={() => router.push('/browse')}
-          scale={hovered ? 1.4 : 1}
-        >
-          <sphereGeometry args={[0.22, 24, 24]} />
-          <meshStandardMaterial
-            color={node.color}
-            emissive={node.color}
-            emissiveIntensity={hovered ? 1.2 : 0.6}
-            roughness={0.2}
-            metalness={0.8}
-          />
-        </mesh>
-
-        {/* Outer Halo */}
-        <mesh scale={hovered ? 1.8 : 1.3}>
-          <sphereGeometry args={[0.22, 16, 16]} />
-          <meshBasicMaterial
-            color={node.color}
-            transparent
-            opacity={hovered ? 0.4 : 0.15}
-            wireframe
-          />
-        </mesh>
-
-        {/* Floating Hologram Tag */}
-        <Html distanceFactor={10} position={[0, 0.45, 0]} center>
-          <div
-            onClick={() => router.push('/browse')}
-            className={`cursor-pointer px-2.5 py-1 rounded-xl whitespace-nowrap transition-all duration-300 select-none ${
-              hovered
-                ? 'scale-110 shadow-lg shadow-orange-500/30'
-                : 'opacity-85 hover:opacity-100'
-            }`}
-            style={{
-              background: 'rgba(15, 23, 42, 0.85)',
-              border: `1px solid ${hovered ? node.color : 'rgba(255, 255, 255, 0.2)'}`,
-              backdropFilter: 'blur(8px)',
-            }}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs">{node.icon}</span>
-              <span className="text-[11px] font-bold text-white tracking-tight">{node.title}</span>
-              <span
-                className="text-[9px] font-mono px-1 rounded uppercase"
-                style={{ backgroundColor: `${node.color}33`, color: node.color }}
-              >
-                {node.type}
-              </span>
-            </div>
-          </div>
-        </Html>
-      </group>
-    </Float>
-  );
+class SkyBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <p role="status">
+        3D is unavailable here. Choose a subject below to explore the Vault.
+      </p>
+    ) : (
+      this.props.children
+    );
+  }
 }
 
-// 5. Parallax Galaxy Scene Controller (responds to mouse pointer)
-function GalaxyScene() {
-  const groupRef = useRef<THREE.Group>(null);
-
-  useFrame((state) => {
-    if (groupRef.current) {
-      // Smooth lerp mouse parallax
-      const targetX = state.pointer.x * 0.45;
-      const targetY = state.pointer.y * 0.35;
-      groupRef.current.rotation.y += (targetX - groupRef.current.rotation.y) * 0.05;
-      groupRef.current.rotation.x += (-targetY - groupRef.current.rotation.x) * 0.05;
-    }
-  });
-
-  return (
-    <group ref={groupRef}>
-      <QuantumCore />
-      <OrbitalRings />
-      <ParticleField count={900} />
-      {knowledgeNodes.map((node) => (
-        <KnowledgeNode key={node.id} node={node} />
-      ))}
-    </group>
-  );
-}
-
-// 6. Master 3D Canvas Component
 export default function KnowledgeGalaxy() {
+  const [supported] = useState(() => WebGL.isWebGL2Available());
+  const [selected, select] = useState(0);
+  const [playing, play] = useState(
+    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const [visible, show] = useState(true);
+  const panel = useRef<HTMLElement>(null);
+  const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) =>
+      show(entry.isIntersecting),
+    );
+    if (panel.current) observer.observe(panel.current);
+    return () => observer.disconnect();
+  }, []);
+  const subject = topics[selected].name;
+  const moving = playing && visible;
   return (
-    <div className="w-full h-full relative cursor-grab active:cursor-grabbing">
-      <Canvas
-        camera={{ position: [0, 0, 7.5], fov: 45 }}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-      >
-        <ambientLight intensity={0.6} />
-        <directionalLight position={[10, 10, 5]} intensity={1.2} />
-        <directionalLight position={[-10, -10, -5]} intensity={0.4} color="#8B5CF6" />
-        <GalaxyScene />
-      </Canvas>
-    </div>
+    <section ref={panel} className={s.panel} aria-label="Knowledge galaxy">
+      <div className={s.toolbar}>
+        <strong>Knowledge galaxy</strong>
+        {supported && (
+          <>
+            <button
+              aria-label={playing ? "Pause galaxy" : "Play galaxy"}
+              title={playing ? "Pause" : "Play"}
+              onClick={() => play(!playing)}
+            >
+              {playing ? <Pause /> : <Play />}
+            </button>
+            <button
+              aria-label="Reset galaxy view"
+              title="Reset view"
+              onClick={() => controls.current?.reset()}
+            >
+              <RotateCcw />
+            </button>
+          </>
+        )}
+      </div>
+      {supported ? (
+        <>
+          <div className={s.sky}>
+            <SkyBoundary>
+              <Canvas
+                dpr={[1, 1.75]}
+                frameloop={moving ? "always" : "demand"}
+                camera={{ position: [0, 0, 12], fov: 46 }}
+                gl={{ alpha: true, antialias: false }}
+              >
+                <group rotation={[0.64, 0, 0.32, "ZXY"]}>
+                  <Spiral moving={moving} />
+                  {topics.map(({ name, label, angle }, i) => (
+                    <Html
+                      key={name}
+                      center
+                      zIndexRange={[3, 1]}
+                      position={[
+                        3.32 * Math.cos(angle),
+                        3.32 * Math.sin(angle),
+                        0,
+                      ]}
+                    >
+                      <button
+                        className={s.star}
+                        aria-label={name}
+                        title={name}
+                        aria-pressed={selected === i}
+                        onClick={() => select(i)}
+                      >
+                        {label}
+                      </button>
+                    </Html>
+                  ))}
+                </group>
+                <OrbitControls
+                  ref={controls}
+                  enablePan={false}
+                  enableZoom={false}
+                  enableDamping={false}
+                  minPolarAngle={1.1}
+                  maxPolarAngle={1.94}
+                  minAzimuthAngle={-0.7}
+                  maxAzimuthAngle={0.7}
+                />
+              </Canvas>
+            </SkyBoundary>
+          </div>
+          <p className={s.hint}>Drag to rotate · Select a star to explore</p>
+        </>
+      ) : (
+        <p className={s.hint} role="status">
+          3D is unavailable here. Choose a subject below to search the Vault.
+        </p>
+      )}
+      <div className={s.footer}>
+        <select
+          aria-label="Galaxy subject"
+          value={selected}
+          onChange={(e) => select(Number(e.target.value))}
+        >
+          {topics.map(({ name }, i) => (
+            <option key={name} value={i}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <Link href={"/browse?search=" + encodeURIComponent(subject)}>
+          Search Vault <ArrowRight />
+        </Link>
+      </div>
+    </section>
   );
 }
