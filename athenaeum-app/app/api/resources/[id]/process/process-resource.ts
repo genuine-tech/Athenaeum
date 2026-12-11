@@ -98,14 +98,8 @@ export async function processResource(id: string) {
     if (updateError) throw new Error('The upload classification could not be saved.');
     if (!published) return NextResponse.json({ skipped: true });
 
-    // Step 4: F-07 Freshness/duplicate detection
-    if (status === 'ready') {
-      try {
-        await detectDuplicates(supabase, id, chunks[0] || textContent);
-      } catch {
-        // Non-blocking — resource publishes normally
-      }
-    }
+    const firstEmbedding = indexedChunks[0]?.embedding;
+    if (firstEmbedding) await detectDuplicates(supabase, id, firstEmbedding);
 
     // Step 5: F-16 — Update superseded resource if applicable
     if (status === 'ready' && resource.supersedes_resource_id) {
@@ -142,11 +136,9 @@ export async function processResource(id: string) {
 async function detectDuplicates(
   supabase: ReturnType<typeof createServiceClient>,
   resourceId: string,
-  sampleText: string
+  embedding: number[]
 ) {
   try {
-    const embedding = await embedText(sampleText);
-
     // Search for similar resources
     const { data: similar } = await supabase.rpc('match_resource_chunks', {
       query_embedding: embedding,
