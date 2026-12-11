@@ -86,27 +86,19 @@ export async function processResource(id: string) {
       textContent;
 
     const chunks = chunkText(contentForChunking);
+    if (chunks.length === 0) chunks.push(classification.summary);
 
-    if (chunks.length > 0) {
-      // Embed each chunk
-      for (let i = 0; i < chunks.length; i++) {
-        try {
-          const embedding = await embedText(chunks[i]);
-
-          await supabase
-            .from('resource_chunks')
-            .insert({
-              resource_id: id,
-              chunk_index: i,
-              content: chunks[i],
-              embedding: embedding,
-            });
-        } catch (embedErr) {
-          console.error(`Embedding chunk ${i} failed:`, embedErr);
-          // Continue with other chunks
-        }
-      }
+    const indexedChunks = [];
+    for (const [index, content] of chunks.entries()) {
+      indexedChunks.push({
+        resource_id: id,
+        chunk_index: index,
+        content,
+        embedding: await embedText(content),
+      });
     }
+    const { error: indexingError } = await supabase.from('resource_chunks').insert(indexedChunks);
+    if (indexingError) throw new Error('The upload embeddings could not be saved.');
 
     // Step 4: F-07 Freshness/duplicate detection
     if (status === 'ready' || status === 'pending_approval') {
@@ -130,7 +122,7 @@ export async function processResource(id: string) {
     return NextResponse.json({
       classification,
       status,
-      chunks_created: chunks.length,
+      chunks_created: indexedChunks.length,
     });
 
   } catch (error) {
