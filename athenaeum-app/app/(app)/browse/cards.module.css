@@ -142,6 +142,23 @@
   margin-top: 12px;
   overflow-wrap: anywhere;
 }
+.matchPanel {
+  margin-top: 12px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--accent) 58%, var(--line));
+  padding-inline-start: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.matchPanel strong {
+  color: var(--ink);
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.matchPanel .summary {
+  margin-top: 3px;
+  -webkit-line-clamp: 3;
+}
 .meta,
 .meta span,
 .card footer,

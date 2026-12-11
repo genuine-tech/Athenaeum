@@ -6,6 +6,7 @@ export interface Resource {
   file_type?: string | null;
   ai_summary: string | null;
   ai_tags: string[] | null;
+  match_excerpt?: string;
   freshness_score: number;
   upvotes: number;
   downvotes: number;

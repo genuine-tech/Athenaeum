@@ -70,6 +70,12 @@ function Preview({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {r.match_excerpt && (
+            <section className={s.matchPanel}>
+              <h3>Matching passage</h3>
+              <p className={s.full}>{r.match_excerpt}</p>
+            </section>
+          )}
           {r.ai_summary && (
             <section>
               <h3>AI summary</h3>
@@ -131,7 +137,12 @@ export function ResourceGrid({ resources }: { resources: Resource[] }) {
                     {title}
                   </Link>
                 </h3>
-                {r.ai_summary?.trim() && (
+                {r.match_excerpt ? (
+                  <div className={s.matchPanel}>
+                    <strong>Matching passage</strong>
+                    <p className={s.summary}>{r.match_excerpt}</p>
+                  </div>
+                ) : r.ai_summary?.trim() && (
                   <p className={s.summary}>{r.ai_summary}</p>
                 )}
                 <div className={s.meta}>
