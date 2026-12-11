@@ -128,6 +128,8 @@ export default function FilePicker({
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState("");
   const hint = useId();
+  const errorId = useId();
+  const description = error ? `${hint} ${errorId}` : hint;
   useEffect(() => {
     function guard(e: DragEvent) {
       if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
@@ -146,8 +148,10 @@ export default function FilePicker({
       window.removeEventListener("dragend", end);
     };
   }, []);
-  function select(files: FileList) {
+  function select(files: FileList, restoreFocus = false) {
     if (disabled) return;
+    if (restoreFocus)
+      requestAnimationFrame(() => choose.current?.focus({ preventScroll: true }));
     if (files.length !== 1) {
       setError("Choose one file at a time.");
       return;
@@ -160,7 +164,6 @@ export default function FilePicker({
     }
     setError("");
     onChange(candidate);
-    requestAnimationFrame(() => choose.current?.focus({ preventScroll: true }));
   }
   return (
     <section aria-label="Resource file" className={s.picker}>
@@ -172,7 +175,7 @@ export default function FilePicker({
         accept={accept}
         aria-label="Resource file"
         onChange={(e) => {
-          if (e.target.files?.length) select(e.target.files);
+          if (e.target.files?.length) select(e.target.files, true);
           e.target.value = "";
         }}
       />
@@ -192,15 +195,16 @@ export default function FilePicker({
           if (!depth.current) setDrag(false);
         }}
         onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = disabled ? "none" : "copy";
         }}
         onDrop={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
           depth.current = 0;
           setDrag(false);
-          if (e.dataTransfer.types.includes("Files"))
-            select(e.dataTransfer.files);
+          select(e.dataTransfer.files);
         }}
       >
         {!file ? (
@@ -210,12 +214,12 @@ export default function FilePicker({
             className={s.choose}
             disabled={disabled}
             aria-label="Choose file"
-            aria-describedby={hint}
+            aria-describedby={description}
             onClick={() => input.current?.click()}
           >
             <Papers />
             <span className={s.heading}>
-              {drag ? "Release to select" : "Drop your file here"}
+              {drag ? "Release to select" : "Drop or choose a file"}
             </span>
             <span className={s.browse}>
               <ArrowUpFromLine />
@@ -229,7 +233,7 @@ export default function FilePicker({
             </div>
             <div className={s.info} role="status">
               <span>
-                <CheckCircle2 />
+                <CheckCircle2 aria-hidden="true" />
                 {drag ? "Release to replace" : "File selected"}
               </span>
               <strong>{file.name}</strong>
@@ -242,21 +246,24 @@ export default function FilePicker({
                 type="button"
                 ref={choose}
                 disabled={disabled}
+                aria-label="Replace selected file"
+                aria-describedby={description}
                 onClick={() => input.current?.click()}
               >
-                <ArrowLeftRight />
+                <ArrowLeftRight aria-hidden="true" />
                 Replace
               </button>
               <button
                 type="button"
                 disabled={disabled}
+                aria-label="Remove selected file"
                 onClick={() => {
                   setError("");
                   onChange(null);
                   requestAnimationFrame(() => choose.current?.focus());
                 }}
               >
-                <Trash2 />
+                <Trash2 aria-hidden="true" />
                 Remove
               </button>
             </div>
@@ -267,8 +274,8 @@ export default function FilePicker({
         </p>
       </div>
       {error && (
-        <p className={s.error} role="alert">
-          <TriangleAlert />
+        <p id={errorId} className={s.error} role="alert">
+          <TriangleAlert aria-hidden="true" />
           {error}
           {file ? " Your previous file is still selected." : ""}
         </p>
