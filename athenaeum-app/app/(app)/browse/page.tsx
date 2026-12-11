@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import resultStyles from "./cards.module.css";
 import type { VaultFallback } from "@/lib/vault-search";
-import { readVaultFilters } from "@/lib/vault-navigation";
+import { readVaultFilters, resourceHref } from "@/lib/vault-navigation";
 const ResourceConstellation = dynamic(
   () => import("@/components/3d/ResourceConstellation"),
   { ssr: false, loading: () => <p role="status">Opening constellation…</p> },
@@ -138,7 +138,7 @@ function Vault() {
                   <tr key={resource.id} className="group">
                     <td>
                       <Link
-                        href={`/resources/${resource.id}`}
+                        href={resourceHref(resource.id, params)}
                         className={resultStyles.tableTitle}
                       >
                         {resource.title}
@@ -212,9 +212,10 @@ function Vault() {
                           <MessageSquare className="w-3.5 h-3.5" />
                         </Link>
                         <Link
-                          href={`/resources/${resource.id}`}
+                          href={resourceHref(resource.id, params)}
                           className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/5 transition-colors"
-                          title="Open Resource Details"
+                          aria-label={`Open ${resource.title} in Study Desk`}
+                          title="Open Study Desk"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
