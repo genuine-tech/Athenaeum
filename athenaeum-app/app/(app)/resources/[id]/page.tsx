@@ -67,6 +67,10 @@ function Reader({ id }: { id: string }) {
   const base = "/api/resources/" + encodeURIComponent(id);
   useEffect(() => {
     const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fail("Opening this resource took too long. Please try again.");
+      controller.abort();
+    }, 12000);
     async function read() {
       try {
         const { data, error } = await createClient()
@@ -87,10 +91,15 @@ function Reader({ id }: { id: string }) {
           fail(
             "The library couldn’t load this resource. Check your connection and try again.",
           );
+      } finally {
+        clearTimeout(timer);
       }
     }
     read();
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [id, attempt]);
   useEffect(() => {
     if (!userId) return;
@@ -188,8 +197,8 @@ function Reader({ id }: { id: string }) {
     return (
       <div className={s.page}>
         {back}
-        <section className={s.message} role="status">
-          {failure || "Opening resource…"}
+        <section className={s.message}>
+          <p role={failure ? "alert" : "status"}>{failure || "Opening resource…"}</p>
           {failure && (
             <button
               onClick={() => {
