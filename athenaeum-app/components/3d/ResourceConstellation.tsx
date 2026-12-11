@@ -2,7 +2,8 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, BookOpen, ExternalLink } from 'lucide-react';
+import { Sparkles, ExternalLink } from 'lucide-react';
+import { resourceHref } from '@/lib/vault-navigation';
 
 interface ResourceNode {
   id: string;
@@ -26,6 +27,7 @@ interface ResourceConstellationProps {
     upvotes: number;
     subjects: { name: string } | null;
   }>;
+  openResource?: (id: string) => string;
 }
 
 const typeColors: Record<string, string> = {
@@ -38,7 +40,7 @@ const typeColors: Record<string, string> = {
   other: '#64748B',
 };
 
-export default function ResourceConstellation({ resources }: ResourceConstellationProps) {
+export default function ResourceConstellation({ resources, openResource = resourceHref }: ResourceConstellationProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoveredNode, setHoveredNode] = useState<ResourceNode | null>(null);
   const router = useRouter();
@@ -201,7 +203,7 @@ export default function ResourceConstellation({ resources }: ResourceConstellati
 
   const handleClick = () => {
     if (hoveredNode) {
-      router.push(`/resources/${hoveredNode.id}`);
+      router.push(openResource(hoveredNode.id));
     }
   };
 

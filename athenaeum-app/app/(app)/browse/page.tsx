@@ -122,7 +122,7 @@ function Vault() {
           ))}
         </div>
       ) : !resources.length ? null : viewMode === "constellation" ? (
-        <ResourceConstellation resources={resources} />
+        <ResourceConstellation resources={resources} openResource={(id) => resourceHref(id, params)} />
       ) : viewMode === "table" ? (
         /* High-Density Academic Table */
         <div className="glass-panel overflow-hidden">
