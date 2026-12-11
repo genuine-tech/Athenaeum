@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { ThumbsUp, MessageSquare, ExternalLink } from "lucide-react";
-import { Discovery, useFilters, type View } from "./Discovery";
+import { Discovery, useFilters } from "./Discovery";
 import { ResourceGrid } from "./ResourceGrid";
 import type { Resource } from "./resource";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import resultStyles from "./cards.module.css";
 import type { VaultFallback } from "@/lib/vault-search";
-import { readVaultFilters, resourceHref } from "@/lib/vault-navigation";
+import { readVaultFilters, readVaultView, resourceHref, type VaultView } from "@/lib/vault-navigation";
 const ResourceConstellation = dynamic(
   () => import("@/components/3d/ResourceConstellation"),
   { ssr: false, loading: () => <p role="status">Opening constellation…</p> },
@@ -42,7 +42,13 @@ type Result = {
 function Vault() {
   const params = useSearchParams();
   const [filters, update] = useFilters(readVaultFilters(params));
-  const [viewMode, setViewMode] = useState<View>("grid");
+  const viewMode = readVaultView(params);
+  function setViewMode(view: VaultView) {
+    const url = new URL(location.href);
+    if (view === "grid") url.searchParams.delete("view");
+    else url.searchParams.set("view", view);
+    window.history.replaceState(null, "", url);
+  }
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const { subject, type, ai } = filters;

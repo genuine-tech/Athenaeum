@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { resourceFormats } from "@/lib/resource-formats";
-import { readVaultFilters } from "@/lib/vault-navigation";
+import { readVaultFilters, type VaultView } from "@/lib/vault-navigation";
 import { maxSemanticQueryLength, minSemanticQueryLength, normalizeSearchQuery, type VaultFallback } from "@/lib/vault-search";
 import {
   Search,
@@ -29,7 +29,6 @@ const views = [
   ["table", "Table", Rows3],
   ["constellation", "Constellation", Orbit],
 ] as const;
-export type View = (typeof views)[number][0];
 export type Filters = {
   search: string;
   subject: string;
@@ -65,8 +64,8 @@ type Subject = { id: string; name: string; code: string | null };
 type Props = {
   filters: Filters;
   update: (change: Partial<Filters>) => void;
-  view: View;
-  setView: (v: View) => void;
+  view: VaultView;
+  setView: (v: VaultView) => void;
   count: number;
   loading: boolean;
   failed: boolean;

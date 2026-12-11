@@ -7,6 +7,12 @@ import {
 } from "@/lib/vault-search";
 
 type Params = Pick<URLSearchParams, "get">;
+export type VaultView = "grid" | "table" | "constellation";
+
+export function readVaultView(params: Params): VaultView {
+  const value = params.get("view");
+  return value === "table" || value === "constellation" ? value : "grid";
+}
 
 export function readVaultFilters(params: Params) {
   const search = params.get("search") || "";
@@ -21,11 +27,13 @@ export function readVaultFilters(params: Params) {
 
 export function vaultQuery(params: Params) {
   const { search, subject, type, ai } = readVaultFilters(params);
+  const view = readVaultView(params);
   const query = new URLSearchParams();
   if (search.trim()) query.set("search", search);
   if (subject) query.set("subject", subject);
   if (type) query.set("type", type);
   if (ai) query.set("mode", "ai");
+  if (view !== "grid") query.set("view", view);
   return query;
 }
 
