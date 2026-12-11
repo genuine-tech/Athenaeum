@@ -1,18 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { embedText } from '@/lib/ai/gemini';
+import { readSemanticSearch } from '@/lib/vault-search';
 
 // F-05: Semantic Search
 // POST — Embed query → pgvector similarity search → ranked results
 export async function POST(request: NextRequest) {
+  const input = readSemanticSearch(await request.json().catch(() => null));
+  if ('error' in input) return NextResponse.json({ error: input.error }, { status: 400 });
   const supabase = createServiceClient();
 
   try {
-    const { query, subject_id, resource_type } = await request.json();
-
-    if (!query || query.trim().length < 3) {
-      return NextResponse.json({ error: 'Query must be at least 3 characters' }, { status: 400 });
-    }
+    const { query, subject_id, resource_type } = input;
 
     let results;
 
