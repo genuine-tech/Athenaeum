@@ -1,7 +1,8 @@
 import { fileIssue, normalizeUploadFile } from '@/lib/upload-file';
 import { uploadSubjectId } from '@/lib/upload-subject';
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
+import { processResource } from '../[id]/process/process-resource';
 
 // F-02: Resource Upload
 // POST — Upload file to Storage, insert resources row (status=processing)
@@ -91,13 +92,6 @@ export async function POST(request: NextRequest) {
     // Get public URL
     const { data: { publicUrl } } = bucket.getPublicUrl(fileName);
 
-    // Get user profile for role-based status
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
     // Insert resource row
     const { data: resource, error: insertError } = await supabase
       .from('resources')
@@ -127,19 +121,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to save resource' }, { status: 500 });
     }
 
-    // Trigger async processing (F-03)
-    // In production, this would be a background job. For the hackathon, we call the process endpoint.
-    const processUrl = new URL(`/api/resources/${resource.id}/process`, request.url);
-    fetch(processUrl.toString(), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-service-key': process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-      },
-      body: JSON.stringify({ 
-        uploaderRole: profile?.role || 'student',
-      }),
-    }).catch(err => console.error('Process trigger error:', err));
+    after(async () => {
+      const response = await processResource(resource.id);
+      if (!response.ok) console.error('Resource processing returned status', response.status);
+    });
 
     return NextResponse.json({ 
       resource,
