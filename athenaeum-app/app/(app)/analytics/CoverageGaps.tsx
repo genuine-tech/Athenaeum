@@ -219,8 +219,8 @@ export function CoverageGaps({
 
                   <Link
                     className={styles.upload}
-                    href="/upload"
-                    aria-describedby={`coverage-subject-${subject.id}`}
+                    href={{ pathname: "/upload", query: { subject: subject.id } }}
+                    aria-label={`Upload resource for ${subject.name}`}
                   >
                     <Upload aria-hidden="true" /> Upload resource
                   </Link>
