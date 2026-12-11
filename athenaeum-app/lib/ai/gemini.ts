@@ -1,9 +1,10 @@
 // Gemini AI integration (§31, §22 of MASTER_BUILD_SPEC)
 // Single shared module wrapping classify/embed/generate with retry + JSON validation
 
-import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory } from '@google/generative-ai';
+import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory, type Part } from '@google/generative-ai';
 import { CLASSIFY_SYSTEM_PROMPT, CLASSIFY_USER_PROMPT } from '@/lib/prompts/classify.prompt';
 import { RAG_SYSTEM_PROMPT, RAG_USER_PROMPT, STUDY_AID_PROMPT } from '@/lib/prompts/rag-answer.prompt';
+import { classificationSchema, readClassification, type ClassificationResult } from './upload-classification';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -15,16 +16,6 @@ const safetySettings = [
 ];
 
 // ── Classification ──
-export interface ClassificationResult {
-  subject_guess: string;
-  resource_type: string;
-  academic_year_guess: string | null;
-  tags: string[];
-  summary: string;
-  confidence: number;
-  is_academic_content: boolean;
-}
-
 export async function classifyResource(
   textContent: string,
   fileName: string,
@@ -35,10 +26,10 @@ export async function classifyResource(
   const model = genAI.getGenerativeModel({
     model: 'gemini-3.5-flash-lite',
     systemInstruction: CLASSIFY_SYSTEM_PROMPT,
-    generationConfig: { responseMimeType: 'application/json' },
+    generationConfig: { responseMimeType: 'application/json', responseSchema: classificationSchema },
   });
 
-  const promptParts: any[] = [CLASSIFY_USER_PROMPT(fileType, fileName, textContent)];
+  const promptParts: Part[] = [{ text: CLASSIFY_USER_PROMPT(fileType, fileName, textContent) }];
   if (filePart && filePart.data) {
     promptParts.push({
       inlineData: {
@@ -51,22 +42,7 @@ export async function classifyResource(
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const result = await model.generateContent(promptParts);
-      const responseText = result.response.text();
-      
-      // Strip markdown code blocks if present
-      const cleaned = responseText
-        .replace(/```json\n?/g, '')
-        .replace(/```\n?/g, '')
-        .trim();
-      
-      const parsed = JSON.parse(cleaned) as ClassificationResult;
-      
-      // Validate required fields
-      if (!parsed.subject_guess || !parsed.resource_type || typeof parsed.confidence !== 'number') {
-        throw new Error('Missing required classification fields');
-      }
-      
-      return parsed;
+      return readClassification(result.response.text());
     } catch (error) {
       if (attempt === retries) {
         console.error('Classification failed after retries:', error);
