@@ -1,4 +1,5 @@
 import { GoogleGenerativeAIFetchError } from "@google/generative-ai";
+import { setTimeout as delay } from "node:timers/promises";
 
 type Failure = "missing key" | "key rejected" | "model unavailable" | "quota limited" | "request unavailable" | "invalid response";
 
@@ -32,18 +33,21 @@ function classifyError(error: unknown) {
   return new GeminiOperationError("invalid response");
 }
 
-export async function retryGemini<T>(operation: () => Promise<T>) {
+export async function retryGemini<T>(operation: () => Promise<T>, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   try {
     return await operation();
   } catch (error) {
+    signal?.throwIfAborted();
     const failure = classifyError(error);
     if (!failure.retryable) throw failure;
   }
 
-  await new Promise((resolve) => setTimeout(resolve, 750));
+  await delay(750, undefined, { signal });
   try {
     return await operation();
   } catch (error) {
+    signal?.throwIfAborted();
     throw classifyError(error);
   }
 }

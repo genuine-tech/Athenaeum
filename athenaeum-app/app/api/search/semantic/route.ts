@@ -6,7 +6,12 @@ import { readSemanticSearch } from '@/lib/vault-search';
 // F-05: Semantic Search
 // POST — Embed query → pgvector similarity search → ranked results
 export async function POST(request: NextRequest) {
-  const input = readSemanticSearch(await request.json().catch(() => null));
+  return search(await request.json().catch(() => null), request.signal);
+}
+
+async function search(body: unknown, signal: AbortSignal) {
+  if (signal.aborted) return new NextResponse(null, { status: 499 });
+  const input = readSemanticSearch(body);
   if ('error' in input) return NextResponse.json({ error: input.error }, { status: 400 });
   const supabase = createServiceClient();
 
@@ -17,14 +22,14 @@ export async function POST(request: NextRequest) {
 
     try {
       // Semantic search via embeddings
-      const queryEmbedding = await embedText(query);
+      const queryEmbedding = await embedText(query, signal);
 
       const { data, error } = await supabase.rpc('match_resource_chunks', {
         query_embedding: queryEmbedding,
         match_threshold: 0.3,
         match_count: 20,
         filter_subject_id: subject_id || null,
-      });
+      }).abortSignal(signal);
 
       if (error) throw error;
 
@@ -43,7 +48,7 @@ export async function POST(request: NextRequest) {
           .eq('status', 'ready');
 
         if (resource_type) matches = matches.eq('resource_type', resource_type);
-        const { data: resources, error: resourceError } = await matches;
+        const { data: resources, error: resourceError } = await matches.abortSignal(signal);
         if (resourceError) throw resourceError;
 
         // Merge similarity scores
@@ -61,6 +66,7 @@ export async function POST(request: NextRequest) {
       }
 
     } catch (aiError) {
+      if (signal.aborted) return new NextResponse(null, { status: 499 });
       console.error('Semantic search failed, falling back to keyword:', aiError);
       
       // Keyword fallback (§22)
@@ -79,7 +85,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (resource_type) keywordQuery = keywordQuery.eq('resource_type', resource_type);
-      const { data: keywordResults, error: keywordError } = await keywordQuery;
+      const { data: keywordResults, error: keywordError } = await keywordQuery.abortSignal(signal);
       if (keywordError) throw keywordError;
       results = keywordResults || [];
       
@@ -93,6 +99,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ results, fallback: false });
 
   } catch (error) {
+    if (signal.aborted) return new NextResponse(null, { status: 499 });
     console.error('Search error:', error);
     return NextResponse.json({ error: 'Search failed' }, { status: 500 });
   }
@@ -100,16 +107,10 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get('q') || searchParams.get('query') || '';
-  const subject_id = searchParams.get('subject_id') || undefined;
-
-  // Create a synthetic POST request
-  const postReq = new NextRequest(request.url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, subject_id, resource_type: searchParams.get('resource_type') }),
-  });
-
-  return POST(postReq);
+  return search({
+    query: searchParams.get('q') || searchParams.get('query'),
+    subject_id: searchParams.get('subject_id'),
+    resource_type: searchParams.get('resource_type'),
+  }, request.signal);
 }
 

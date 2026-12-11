@@ -3,12 +3,13 @@ import { geminiHttpError, GeminiOperationError, retryGemini } from "./gemini-err
 const embeddingModel = "gemini-embedding-001";
 const dimensions = 768;
 
-export async function embedText(text: string) {
+export async function embedText(text: string, signal?: AbortSignal) {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new GeminiOperationError("missing key");
   if (!text.trim()) throw new Error("Embedding input is empty.");
 
   return retryGemini(async () => {
+    const timeout = AbortSignal.timeout(10_000);
     let response: Response;
     try {
       response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:embedContent`, {
@@ -16,9 +17,10 @@ export async function embedText(text: string) {
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ content: { parts: [{ text }] }, outputDimensionality: dimensions }),
         redirect: "error",
-        signal: AbortSignal.timeout(10_000),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
     } catch {
+      signal?.throwIfAborted();
       throw new GeminiOperationError("request unavailable", true);
     }
     const payload = await response.json().catch(() => null);
@@ -36,5 +38,5 @@ export async function embedText(text: string) {
     if (!Number.isFinite(magnitude) || magnitude === 0)
       throw new GeminiOperationError("invalid response");
     return values.map((value) => value / magnitude);
-  });
+  }, signal);
 }

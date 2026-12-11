@@ -58,7 +58,7 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
   
   for (let i = 0; i < texts.length; i += batchSize) {
     const batch = texts.slice(i, i + batchSize);
-    const embeddings = await Promise.all(batch.map(embedText));
+    const embeddings = await Promise.all(batch.map((text) => embedText(text)));
     results.push(...embeddings);
   }
   
