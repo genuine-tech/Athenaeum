@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { resourceFormats } from "@/lib/resource-formats";
+import { maxSemanticQueryLength, minSemanticQueryLength, normalizeSearchQuery } from "@/lib/vault-search";
 import {
   Search,
   X,
@@ -36,11 +37,12 @@ export type Filters = {
 };
 export function readFilters(params: URLSearchParams): Filters {
   const search = params.get("search") || "";
+  const length = normalizeSearchQuery(search).length;
   return {
     search,
     subject: params.get("subject") || "",
     type: formats.find(([key]) => key === params.get("type"))?.[0] || "",
-    ai: params.get("mode") === "ai" && search.trim().length >= 3,
+    ai: params.get("mode") === "ai" && length >= minSemanticQueryLength && length <= maxSemanticQueryLength,
   };
 }
 export function useFilters(initial: Filters) {
@@ -99,7 +101,11 @@ export function Discovery({
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [subjectError, setSubjectError] = useState(false);
   const [attempt, refresh] = useState(0);
+  const [draft, setDraft] = useState<{ applied: string; text: string } | null>(null);
   const { search, subject, type, ai } = filters;
+  const displayQuery = ai && draft?.applied === search ? draft.text : search;
+  const normalized = normalizeSearchQuery(displayQuery);
+  const edited = ai && normalized !== normalizeSearchQuery(search);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/subjects", { signal: controller.signal })
@@ -131,8 +137,9 @@ export function Discovery({
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
-  const canAsk = search.trim().length >= 3;
+  const canAsk = normalized.length >= minSemanticQueryLength && normalized.length <= maxSemanticQueryLength;
   const clear = () => {
+    setDraft(null);
     update({ search: "", ai: false });
     input.current?.focus();
   };
@@ -171,8 +178,10 @@ export function Discovery({
         className={s.search}
         onSubmit={(e) => {
           e.preventDefault();
-          if (canAsk) update({ ai: true });
-          else input.current?.focus();
+          if (canAsk && (!ai || edited)) {
+            setDraft(null);
+            update({ search: normalized, ai: true });
+          } else input.current?.focus();
         }}
       >
         <div className={s.field}>
@@ -181,17 +190,22 @@ export function Discovery({
             aria-label="Search resources"
             aria-keyshortcuts="/"
             ref={input}
-            value={search}
-            placeholder="Search titles and summaries…"
-            onChange={(e) => update({ search: e.target.value, ai: false })}
+            value={displayQuery}
+            maxLength={maxSemanticQueryLength}
+            placeholder={ai ? "Describe what you want to find…" : "Search titles and summaries…"}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (ai) setDraft({ applied: search, text: value });
+              else update({ search: value, ai: false });
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Escape" && search) {
+              if (e.key === "Escape" && displayQuery) {
                 e.preventDefault();
                 clear();
               }
             }}
           />
-          {search ? (
+          {displayQuery ? (
             <button type="button" aria-label="Clear search" onClick={clear}>
               <X />
             </button>
@@ -229,11 +243,11 @@ export function Discovery({
           className={s.ai}
           type="submit"
           aria-pressed={ai}
-          disabled={!canAsk || ai}
+          disabled={!canAsk || (ai && !edited)}
           title={
             canAsk
               ? "Find related concepts"
-              : "Enter at least three characters for AI search"
+              : "Enter 3 to 320 characters for AI search"
           }
         >
           <Sparkles />
@@ -253,17 +267,22 @@ export function Discovery({
           </button>
         </p>
       )}
-      {search && !canAsk && (
+      {displayQuery && !canAsk && (
         <p className={s.note}>
-          Enter at least three characters to use AI search.
+          Enter {minSemanticQueryLength} to {maxSemanticQueryLength} characters to use AI search.
         </p>
       )}
       {ai && (
         <p className={s.note}>
-          {fallback
+          {edited
+            ? "Submit your edit to run a new AI search."
+            : fallback
             ? "AI search is unavailable. Showing keyword matches."
             : "AI search matches concepts in processed materials."}{" "}
-          <button onClick={() => update({ ai: false })}>
+          <button onClick={() => {
+            setDraft(null);
+            update({ search: displayQuery, ai: false });
+          }}>
             Use keyword search
           </button>
         </p>
