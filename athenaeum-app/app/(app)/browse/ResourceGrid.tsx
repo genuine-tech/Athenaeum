@@ -22,39 +22,48 @@ import {
 function Preview({
   resource: r,
   href,
+  trigger,
   close,
 }: {
   resource: Resource;
   href: string;
+  trigger: HTMLButtonElement | null;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const backdrop = useRef(false);
   const heading = useId();
   useLayoutEffect(() => {
     const el = dialog.current!;
-    const trigger = document.activeElement;
     el.showModal();
+    closeButton.current?.focus({ preventScroll: true });
     return () => {
       el.close();
-      if (trigger instanceof HTMLElement)
-        trigger.focus({ preventScroll: true });
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, []);
+  }, [trigger]);
   const tags = [...new Set(r.ai_tags?.filter(Boolean))];
   return (
     <dialog
       ref={dialog}
       className={s.dialog}
       aria-labelledby={heading}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onPointerDown={(event) => {
+        backdrop.current = event.target === dialog.current;
+      }}
       onClick={(e) => {
-        if (e.target === dialog.current) close();
+        if (backdrop.current && e.target === dialog.current) close();
       }}
     >
       <div className={s.dialogInner}>
         <header>
           <span>Resource preview</span>
-          <button aria-label="Close preview" onClick={close}>
+          <button ref={closeButton} aria-label="Close preview" onClick={close}>
             <X />
           </button>
         </header>
@@ -113,6 +122,7 @@ export function ResourceGrid({ resources, context }: {
   context: Pick<URLSearchParams, "get">;
 }) {
   const [selected, select] = useState<Resource | null>(null);
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   return (
     <>
       <div className={s.grid}>
@@ -171,7 +181,10 @@ export function ResourceGrid({ resources, context }: {
                 <button
                   aria-label={"Preview " + title}
                   aria-haspopup="dialog"
-                  onClick={() => select(r)}
+                  onClick={(event) => {
+                    setTrigger(event.currentTarget);
+                    select(r);
+                  }}
                 >
                   <Eye />
                   Preview
@@ -200,7 +213,11 @@ export function ResourceGrid({ resources, context }: {
         <Preview
           resource={selected}
           href={resourceHref(selected.id, context, !!fileInfo(selected).url)}
-          close={() => select(null)}
+          trigger={trigger}
+          close={() => {
+            select(null);
+            setTrigger(null);
+          }}
         />
       )}
     </>
