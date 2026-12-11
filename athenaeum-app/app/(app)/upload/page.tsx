@@ -132,6 +132,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
 
       const data: {
         error?: unknown;
+        replacementSkipped?: unknown;
         resource?: {
           id?: unknown;
           title?: unknown;
@@ -172,6 +173,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
               ? resource.title
               : cleanTitle,
           fileName: file.name,
+          replacementSkipped: data?.replacementSkipped === true,
           status:
             typeof resource.status === "string" ? resource.status : undefined,
           fileUrl:

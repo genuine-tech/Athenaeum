@@ -325,3 +325,8 @@
 .checkAgain:hover {
   border-color: var(--accent);
 }
+.replacementNote {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}

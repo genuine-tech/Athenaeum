@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     const inputFile = formData.get('file');
     const title = formData.get('title');
     const requestedSubject = formData.get('subject_id');
-    const supersedesResourceId = formData.get('supersedes_resource_id') as string | null;
+    const requestedVersion = formData.get('supersedes_resource_id');
 
     if (!(inputFile instanceof File) || formData.getAll('file').length !== 1 ||
         typeof title !== 'string' || !title.trim()) {
@@ -54,6 +54,22 @@ export async function POST(request: NextRequest) {
       if (!subject) {
         return NextResponse.json({ error: 'That subject is no longer listed. Choose another subject or use automatic detection.' }, { status: 400 });
       }
+    }
+
+    let supersedesResourceId: string | null = null;
+    const versionId = typeof requestedVersion === 'string' ? uploadSubjectId(requestedVersion) : '';
+    if (subjectId && versionId) {
+      const { data: previous, error: versionError } = await supabase
+        .from('resources')
+        .select('id')
+        .eq('id', versionId)
+        .eq('subject_id', subjectId)
+        .eq('status', 'ready')
+        .maybeSingle();
+      if (versionError) {
+        return NextResponse.json({ error: 'Could not check the older resource. Try again.' }, { status: 503 });
+      }
+      supersedesResourceId = previous?.id ?? null;
     }
 
     // Upload to Supabase Storage
@@ -95,7 +111,7 @@ export async function POST(request: NextRequest) {
         file_url: publicUrl,
         file_type: file.type,
         status: 'processing',
-        supersedes_resource_id: supersedesResourceId || null,
+        supersedes_resource_id: supersedesResourceId,
       })
       .select()
       .single();
@@ -121,6 +137,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ 
       resource,
+      replacementSkipped: Boolean(requestedVersion && !supersedesResourceId),
       message: 'Upload successful. AI classification in progress...' 
     }, { status: 201 });
 

@@ -22,6 +22,7 @@ export type SavedUpload = {
   resourceId: string;
   title: string;
   fileName: string;
+  replacementSkipped?: boolean;
   status?: string;
   fileUrl?: string;
 };
@@ -105,6 +106,12 @@ export function UploadReceipt({
           </a>
         )}
       </div>
+
+      {upload.replacementSkipped && (
+        <p className={styles.replacementNote}>
+          Saved as a new resource because the older version was unavailable for this subject.
+        </p>
+      )}
 
       <ReceiptStatus
         key={upload.resourceId}
