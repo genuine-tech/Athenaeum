@@ -11,6 +11,7 @@ RULES:
 3. Assign a confidence score from 0 to 1 indicating how confident you are in the classification.
 4. Determine if this is genuine academic content (lecture notes, question papers, syllabi, presentations, assignments, reference material).
 5. If you cannot confidently classify the content (confidence < 0.6) or it doesn't appear to be academic content, set is_academic_content to false.
+6. If a PDF or image is attached, transcribe its most useful academic passages for search. Preserve course terms, definitions, formulas and headings as written. Return at most 3000 characters and use an empty string if the source is unreadable or no file is attached.
 
 OUTPUT FORMAT (strict JSON, no markdown):
 {
@@ -19,6 +20,7 @@ OUTPUT FORMAT (strict JSON, no markdown):
   "academic_year_guess": "string - academic year if identifiable (e.g., '2024-25'), or null",
   "tags": ["array", "of", "relevant", "topic", "tags"],
   "summary": "string - concise summary of the content in ≤60 words",
+  "search_excerpt": "string - transcribed evidence from an attached file, or an empty string",
   "confidence": 0.85,
   "is_academic_content": true
 }

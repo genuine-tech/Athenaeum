@@ -9,6 +9,7 @@ export interface ClassificationResult {
   academic_year_guess: string | null;
   tags: string[];
   summary: string;
+  search_excerpt: string;
   confidence: number;
   is_academic_content: boolean;
 }
@@ -25,10 +26,11 @@ export const classificationSchema: ResponseSchema = {
     academic_year_guess: { type: SchemaType.STRING, nullable: true },
     tags: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
     summary: { type: SchemaType.STRING },
+    search_excerpt: { type: SchemaType.STRING },
     confidence: { type: SchemaType.NUMBER },
     is_academic_content: { type: SchemaType.BOOLEAN },
   },
-  required: ["subject_guess", "resource_type", "academic_year_guess", "tags", "summary", "confidence", "is_academic_content"],
+  required: ["subject_guess", "resource_type", "academic_year_guess", "tags", "summary", "search_excerpt", "confidence", "is_academic_content"],
 };
 
 export function readClassification(response: string): ClassificationResult {
@@ -41,6 +43,7 @@ export function readClassification(response: string): ClassificationResult {
   if (!resourceType ||
       typeof value.subject_guess !== "string" || !value.subject_guess.trim() ||
       typeof value.summary !== "string" || !value.summary.trim() ||
+      typeof value.search_excerpt !== "string" ||
       typeof value.confidence !== "number" || !Number.isFinite(value.confidence) ||
       value.confidence < 0 || value.confidence > 1 ||
       typeof value.is_academic_content !== "boolean" ||
@@ -56,6 +59,7 @@ export function readClassification(response: string): ClassificationResult {
     academic_year_guess: value.academic_year_guess?.trim() || null,
     tags: [...new Set(tags)].slice(0, 12),
     summary: value.summary.trim(),
+    search_excerpt: value.search_excerpt.trim().slice(0, 3_000),
     confidence: value.confidence,
     is_academic_content: value.is_academic_content,
   };

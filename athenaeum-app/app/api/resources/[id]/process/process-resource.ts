@@ -56,9 +56,11 @@ export async function processResource(id: string) {
     }
 
     // Step 3: Chunk and embed text
-    const contentForChunking = classification.summary + '\n\n' +
-      (classification.tags || []).join(', ') + '\n\n' +
-      textContent;
+    const contentForChunking = [
+      textContent || classification.search_excerpt,
+      classification.summary,
+      classification.tags.join(', '),
+    ].filter(Boolean).join('\n\n');
 
     const chunks = chunkText(contentForChunking);
     if (chunks.length === 0) chunks.push(classification.summary);
