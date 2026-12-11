@@ -92,7 +92,7 @@ function Preview({
               ))}
             </ul>
           )}
-          <FilePreview resource={r} />
+          <FilePreview resource={r} deferPdf />
         </div>
         <footer>
           <Link href={copilot(r)}>

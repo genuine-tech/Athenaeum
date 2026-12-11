@@ -332,10 +332,29 @@
 .pdf {
   height: 55vh;
 }
-.dialog .original {
+.dialog .filePreview {
+  margin-top: 20px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.fileActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.fileActions .original {
   width: fit-content;
+  min-height: 44px;
   padding: 0;
-  margin-top: 10px;
+}
+.fileActions .previewToggle {
+  width: auto;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  white-space: nowrap;
 }
 .dialog footer {
   justify-content: space-between;

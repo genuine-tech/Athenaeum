@@ -151,14 +151,30 @@ export function Cover({ resource: r }: { resource: Resource }) {
   );
 }
 
-export function FilePreview({ resource: r }: { resource: Resource }) {
+export function FilePreview({ resource: r, deferPdf = false }: {
+  resource: Resource;
+  deferPdf?: boolean;
+}) {
   const { url, format } = fileInfo(r);
-  const [failed, setFailed] = useState(false);
+  const [failedImage, setFailedImage] = useState<string>();
+  const [expandedPdf, setExpandedPdf] = useState(false);
   if (!url) return <p>No file is available for this resource.</p>;
   const image = ["JPG", "PNG", "WEBP"].includes(format);
+  const pdf = format === "PDF";
   return (
-    <>
-      {image && !failed && (
+    <div className={s.filePreview}>
+      <div className={s.fileActions}>
+        <a className={s.original} href={url} target="_blank" rel="noopener noreferrer">
+          Open {format || "original file"}<span className="sr-only"> in a new tab</span>
+          <ArrowUpRight aria-hidden="true" />
+        </a>
+        {pdf && deferPdf && (
+          <button type="button" className={s.previewToggle} aria-expanded={expandedPdf} onClick={() => setExpandedPdf(!expandedPdf)}>
+            {expandedPdf ? "Hide PDF preview" : "Show PDF preview"}
+          </button>
+        )}
+      </div>
+      {image && failedImage !== url && (
         <Image
           className={s.image}
           unoptimized
@@ -166,31 +182,23 @@ export function FilePreview({ resource: r }: { resource: Resource }) {
           height={720}
           src={url}
           alt={titleOf(r)}
-          onError={() => setFailed(true)}
+          onError={() => setFailedImage(url)}
         />
       )}
-      {format === "PDF" && (
+      {pdf && (!deferPdf || expandedPdf) && (
         <object
           className={s.pdf}
           data={url}
           type="application/pdf"
           aria-label={"PDF preview of " + titleOf(r)}
         >
-          <p>This browser cannot display the PDF here.</p>
+          <p>Use the Open PDF link to read the original.</p>
         </object>
       )}
-      {failed && <p>The image could not load.</p>}
-      {!image && format !== "PDF" && (
-        <p>Open the original file to view this format.</p>
+      {image && failedImage === url && <p role="status">The preview couldn’t load. Open the original file to try again.</p>}
+      {!image && !pdf && (
+        <p>Open the file in a compatible app to view it.</p>
       )}
-      <a
-        className={s.original}
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Open original file <ArrowUpRight />
-      </a>
-    </>
+    </div>
   );
 }
