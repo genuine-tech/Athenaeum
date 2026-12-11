@@ -213,33 +213,3 @@ export async function generateStudyAid(
     throw error;
   }
 }
-
-// ── Text Chunking ──
-export function chunkText(text: string, chunkSize = 1000, overlap = 200): string[] {
-  const chunks: string[] = [];
-  let start = 0;
-  
-  while (start < text.length) {
-    const end = Math.min(start + chunkSize, text.length);
-    let chunk = text.slice(start, end);
-    
-    // Try to break at a sentence boundary
-    if (end < text.length) {
-      const lastPeriod = chunk.lastIndexOf('. ');
-      const lastNewline = chunk.lastIndexOf('\n');
-      const breakPoint = Math.max(lastPeriod, lastNewline);
-      if (breakPoint > chunkSize * 0.5) {
-        chunk = chunk.slice(0, breakPoint + 1);
-      }
-    }
-    
-    if (chunk.trim().length > 50) {
-      chunks.push(chunk.trim());
-    }
-    
-    start += chunk.length - overlap;
-    if (start <= 0 && chunks.length > 0) break; // Safety valve
-  }
-  
-  return chunks;
-}

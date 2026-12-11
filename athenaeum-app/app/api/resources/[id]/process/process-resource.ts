@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { classifyResource, embedText, chunkText } from '@/lib/ai/gemini';
+import { classifyResource, embedText } from '@/lib/ai/gemini';
+import { chunkText } from '@/lib/ai/chunk-text';
 
 // F-03: AI Auto-Classification + Chunking + Embedding
 export async function processResource(id: string) {
