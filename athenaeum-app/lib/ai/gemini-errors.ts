@@ -9,17 +9,23 @@ export class GeminiOperationError extends Error {
   }
 }
 
+export function geminiHttpError(status: number, invalidKey = false) {
+  if (invalidKey || status === 401 || status === 403)
+    return new GeminiOperationError("key rejected");
+  if (status === 404) return new GeminiOperationError("model unavailable");
+  if (status === 429) return new GeminiOperationError("quota limited", true);
+  if ([408, 500, 502, 503, 504].includes(status))
+    return new GeminiOperationError("request unavailable", true);
+  return new GeminiOperationError("invalid response");
+}
+
 function classifyError(error: unknown) {
   if (error instanceof GeminiOperationError) return error;
   if (error instanceof GoogleGenerativeAIFetchError) {
-    if (error.status === 401 || error.status === 403 ||
-        error.errorDetails?.some((detail) => detail.reason === "API_KEY_INVALID")) {
-      return new GeminiOperationError("key rejected");
-    }
-    if (error.status === 404) return new GeminiOperationError("model unavailable");
-    if (error.status === 429) return new GeminiOperationError("quota limited", true);
-    if ([408, 500, 502, 503, 504].includes(error.status ?? 0))
-      return new GeminiOperationError("request unavailable", true);
+    return geminiHttpError(
+      error.status ?? 0,
+      error.errorDetails?.some((detail) => detail.reason === "API_KEY_INVALID"),
+    );
   }
   if (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name))
     return new GeminiOperationError("request unavailable", true);

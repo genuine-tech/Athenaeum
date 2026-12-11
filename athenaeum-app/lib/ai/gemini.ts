@@ -6,6 +6,9 @@ import { CLASSIFY_SYSTEM_PROMPT, CLASSIFY_USER_PROMPT } from '@/lib/prompts/clas
 import { RAG_SYSTEM_PROMPT, RAG_USER_PROMPT, STUDY_AID_PROMPT } from '@/lib/prompts/rag-answer.prompt';
 import { classificationSchema, readClassification, type ClassificationResult } from './upload-classification';
 import { GeminiOperationError, retryGemini } from './gemini-errors';
+import { embedText } from './embedding';
+
+export { embedText };
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -48,22 +51,6 @@ export async function classifyResource(
 }
 
 // ── Embedding ──
-export async function embedText(text: string): Promise<number[]> {
-  const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' });
-
-  try {
-    // Specify 768 dimensions to match PostgreSQL vector(768)
-    const result = await model.embedContent({
-      content: { parts: [{ text }] },
-      outputDimensionality: 768,
-    } as any);
-    return result.embedding.values;
-  } catch (error) {
-    console.error('Embedding failed:', error);
-    throw error;
-  }
-}
-
 export async function embedTexts(texts: string[]): Promise<number[][]> {
   // Process in batches of 10 to avoid rate limits
   const batchSize = 10;
