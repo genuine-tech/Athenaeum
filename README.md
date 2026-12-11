@@ -461,9 +461,13 @@ npm install
 Run the SQL migration scripts located in `supabase/migrations/` inside your Supabase SQL Editor:
 1. `supabase/migrations/0001_init.sql` (Core schemas, pgvector extension, RLS, functions)
 2. `supabase/migrations/0002_erp_features.sql` (Attendance, Placements, Timetable, Grades, Notices)
+3. `supabase/migrations/0003_data_api_grants.sql` (Explicit Data API permissions for server and browser queries)
 
-### 5. Seed Comprehensive Academic Mock Data
-Populate 19 rich academic resources across 5 core university subjects with 768-dimensional live embeddings:
+### 5. Optional Academic Demo Data
+
+A fresh project already contains five default subjects. Analytics can load immediately and will show zero resources until files are uploaded.
+
+The demo script uses PDF and presentation URLs from the original Supabase project's storage. Restore those objects or update the URLs before running it against a new project.
 
 ```bash
 node --env-file=.env.local scripts/seed_academic_data.js
