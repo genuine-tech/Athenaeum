@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { embedText } from '@/lib/ai/gemini';
 import { readSemanticSearch } from '@/lib/vault-search';
 import { keywordMatches } from './keyword-matches';
 import { vaultMatches } from './vault-matches';
+import { getVaultEmbedding } from './query-embedding';
 
 // F-05: Semantic Search
 // POST — Embed query → pgvector similarity search → ranked results
@@ -24,7 +24,7 @@ async function search(body: unknown, signal: AbortSignal) {
 
     try {
       // Semantic search via embeddings
-      const queryEmbedding = await embedText(query, signal);
+      const queryEmbedding = await getVaultEmbedding(query, signal);
 
       results = await vaultMatches(supabase, queryEmbedding, subject_id, resource_type, signal);
     } catch {
