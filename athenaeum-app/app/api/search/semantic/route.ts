@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { embedText } from '@/lib/ai/gemini';
 import { readSemanticSearch } from '@/lib/vault-search';
 import { keywordMatches } from './keyword-matches';
+import { vaultMatches } from './vault-matches';
 
 // F-05: Semantic Search
 // POST — Embed query → pgvector similarity search → ranked results
@@ -25,47 +26,7 @@ async function search(body: unknown, signal: AbortSignal) {
       // Semantic search via embeddings
       const queryEmbedding = await embedText(query, signal);
 
-      const { data, error } = await supabase.rpc('match_resource_chunks', {
-        query_embedding: queryEmbedding,
-        match_threshold: 0.3,
-        match_count: 20,
-        filter_subject_id: subject_id || null,
-      }).abortSignal(signal);
-
-      if (error) throw error;
-
-      // Group chunks by resource and get full resource data
-      const resourceIds = [...new Set((data || []).map((d: { resource_id: string }) => d.resource_id))];
-      
-      if (resourceIds.length > 0) {
-        let matches = supabase
-          .from('resources')
-          .select(`
-            *,
-            subjects(id, name, code),
-            profiles!uploader_id(id, full_name, role)
-          `)
-          .in('id', resourceIds)
-          .eq('status', 'ready');
-
-        if (resource_type) matches = matches.eq('resource_type', resource_type);
-        const { data: resources, error: resourceError } = await matches.abortSignal(signal);
-        if (resourceError) throw resourceError;
-
-        // Merge similarity scores
-        results = (resources || []).map(resource => {
-          const matchingChunks = (data || []).filter(
-            (d: { resource_id: string }) => d.resource_id === resource.id
-          );
-          const maxSimilarity = Math.max(
-            ...matchingChunks.map((c: { similarity: number }) => c.similarity)
-          );
-          return { ...resource, similarity: maxSimilarity };
-        }).sort((a: { similarity: number }, b: { similarity: number }) => b.similarity - a.similarity);
-      } else {
-        results = [];
-      }
-
+      results = await vaultMatches(supabase, queryEmbedding, subject_id, resource_type, signal);
     } catch {
       if (signal.aborted) return new NextResponse(null, { status: 499 });
       console.warn('Vault semantic search unavailable. Attempting keyword search.');
