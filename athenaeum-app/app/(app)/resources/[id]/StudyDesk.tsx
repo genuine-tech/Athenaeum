@@ -23,7 +23,7 @@ export function CopyButton({
   icon: Icon = Copy,
 }: {
   label: string;
-  text?: string;
+  text?: string | (() => string);
   icon?: LucideIcon;
 }) {
   const fallback = useRef<HTMLDialogElement>(null);
@@ -36,16 +36,16 @@ export function CopyButton({
   }, [status]);
   return (
     <>
-      {" "}
       <button
         aria-live="polite"
         onClick={async () => {
+          const value = typeof text === "function" ? text() : text ?? location.href;
           try {
-            await navigator.clipboard.writeText(text ?? location.href);
+            await navigator.clipboard.writeText(value);
             set("Copied");
           } catch {
             if (!field.current || !fallback.current) return;
-            field.current.value = text ?? location.href;
+            field.current.value = value;
             fallback.current.showModal();
             field.current.focus();
             field.current.select();
@@ -65,7 +65,7 @@ export function CopyButton({
           ref={field}
           aria-label="Text to copy"
           readOnly
-          rows={text ? 8 : 3}
+          rows={typeof text === "string" ? 8 : 3}
           onFocus={(event) => event.currentTarget.select()}
         />
         <form method="dialog">

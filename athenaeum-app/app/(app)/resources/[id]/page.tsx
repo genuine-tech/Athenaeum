@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { vaultHref } from "@/lib/vault-navigation";
+import { resourceHref, vaultHref } from "@/lib/vault-navigation";
 import type { Resource } from "../../browse/resource";
 import {
   Cover,
@@ -216,7 +216,11 @@ function Reader({ id }: { id: string }) {
     <div className={s.page}>
       <nav className={s.top} aria-label="Resource navigation">
         {back}
-        <CopyButton label="Copy link" icon={Copy} />
+        <CopyButton
+          label="Copy link"
+          icon={Copy}
+          text={() => new URL(resourceHref(id), location.origin).href}
+        />
       </nav>
       <div className={s.layout}>
         <div className={s.intro}>
