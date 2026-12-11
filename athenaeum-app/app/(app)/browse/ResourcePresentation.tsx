@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import {
   ArrowUpRight,
@@ -151,6 +151,10 @@ export function Cover({ resource: r }: { resource: Resource }) {
   );
 }
 
+const subscribeToPdfSupport = () => () => {};
+const hasPdfViewer = () => navigator.pdfViewerEnabled === true;
+const pdfViewerOnServer = () => false;
+
 export function FilePreview({ resource: r, deferPdf = false }: {
   resource: Resource;
   deferPdf?: boolean;
@@ -158,6 +162,7 @@ export function FilePreview({ resource: r, deferPdf = false }: {
   const { url, format } = fileInfo(r);
   const [failedImage, setFailedImage] = useState<string>();
   const [expandedPdf, setExpandedPdf] = useState(false);
+  const canPreviewPdf = useSyncExternalStore(subscribeToPdfSupport, hasPdfViewer, pdfViewerOnServer);
   if (!url) return <p>No file is available for this resource.</p>;
   const image = ["JPG", "PNG", "WEBP"].includes(format);
   const pdf = format === "PDF";
@@ -168,7 +173,7 @@ export function FilePreview({ resource: r, deferPdf = false }: {
           Open {format || "original file"}<span className="sr-only"> in a new tab</span>
           <ArrowUpRight aria-hidden="true" />
         </a>
-        {pdf && deferPdf && (
+        {pdf && canPreviewPdf && deferPdf && (
           <button type="button" className={s.previewToggle} aria-expanded={expandedPdf} onClick={() => setExpandedPdf(!expandedPdf)}>
             {expandedPdf ? "Hide PDF preview" : "Show PDF preview"}
           </button>
@@ -185,7 +190,7 @@ export function FilePreview({ resource: r, deferPdf = false }: {
           onError={() => setFailedImage(url)}
         />
       )}
-      {pdf && (!deferPdf || expandedPdf) && (
+      {pdf && canPreviewPdf && (!deferPdf || expandedPdf) && (
         <object
           className={s.pdf}
           data={url}
@@ -195,6 +200,7 @@ export function FilePreview({ resource: r, deferPdf = false }: {
           <p>Use the Open PDF link to read the original.</p>
         </object>
       )}
+      {pdf && !canPreviewPdf && <p>Open the PDF to read or save it.</p>}
       {image && failedImage === url && <p role="status">The preview couldn’t load. Open the original file to try again.</p>}
       {!image && !pdf && (
         <p>Open the file in a compatible app to view it.</p>
