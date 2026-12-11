@@ -452,6 +452,8 @@ SUPABASE_SERVICE_ROLE_KEY="your-supabase-service-role-key"
 GEMINI_API_KEY="AIzaSyYourGeminiApiKey"
 ```
 
+Create the key in [Google AI Studio](https://aistudio.google.com/app/apikey) and replace `GEMINI_API_KEY` in the ignored `athenaeum-app/.env.local`. Keep the key server-side and restart the app after changing it. Run `npm run check:gemini` from `athenaeum-app` to check access to the upload classification and embedding models without printing the key.
+
 ### 3. Install Dependencies
 ```bash
 npm install
