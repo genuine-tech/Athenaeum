@@ -9,6 +9,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { uploadSignInHref } from "@/lib/auth-navigation";
 import ReceiptStatus from "./ReceiptStatus";
 import styles from "./feedback.module.css";
 
@@ -28,9 +29,11 @@ export type SavedUpload = {
 export function UploadFeedback({
   uploading,
   problem,
+  signInSubject,
 }: {
   uploading: boolean;
   problem: UploadProblem | null;
+  signInSubject: string;
 }) {
   return (
     <>
@@ -50,7 +53,7 @@ export function UploadFeedback({
           <div>
             <p role="alert">{problem.message}</p>
             {problem.kind === "sign-in" && (
-              <Link href="/auth">Go to sign in</Link>
+              <Link href={uploadSignInHref(signInSubject)}>Go to sign in</Link>
             )}
             {problem.kind === "unconfirmed" && (
               <Link href="/browse">Check the Resource Vault</Link>

@@ -48,7 +48,9 @@ function AuthForm() {
   const [notice, setNotice] = useState("");
   const { signIn, signUp } = useAuth();
   const router = useRouter();
-  const destination = afterSignIn(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = params.get("next");
+  const destination = afterSignIn(next, params.get("subject"));
   function changeMode(next: boolean) {
     setRegister(next);
     setVisible(false);
@@ -101,7 +103,9 @@ function AuthForm() {
           ? "Join your campus library as a student or faculty member."
           : destination === "/profile"
             ? "Sign in to return to My Profile."
-            : "Sign in to access your courses and study materials."}
+            : next === "upload"
+              ? "Sign in to return to Upload. You’ll need to select your file again."
+              : "Sign in to access your courses and study materials."}
       </p>
       <form
         key={register ? "register" : "login"}

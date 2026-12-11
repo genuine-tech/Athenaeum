@@ -237,6 +237,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
           <UploadFeedback
             uploading={uploading}
             problem={submission.state === "error" ? submission.problem : null}
+            signInSubject={chosenSubject ?? linkedSubject}
           />
 
           <button
