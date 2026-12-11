@@ -143,6 +143,10 @@ export function Discovery({
     update({ search: "", ai: false });
     input.current?.focus();
   };
+  const useKeywords = () => {
+    setDraft(null);
+    update({ search: displayQuery, ai: false });
+  };
   const retryAll = () => {
     if (subjectError) {
       setSubjectError(false);
@@ -272,22 +276,27 @@ export function Discovery({
           Enter {minSemanticQueryLength} to {maxSemanticQueryLength} characters to use AI search.
         </p>
       )}
-      {ai && (
-        <p className={s.note}>
-          {edited
+      {ai && (!loading || edited) && (
+        <div className={s.searchMode}>
+          <p>{edited
             ? "Submit your edit to run a new AI search."
             : fallback === "unavailable"
               ? "AI search is unavailable. Showing keyword matches."
               : fallback === "no_semantic_matches"
                 ? "No related concepts matched. Showing keyword matches."
-                : "AI search matches concepts in processed materials."}{" "}
-          <button onClick={() => {
-            setDraft(null);
-            update({ search: displayQuery, ai: false });
-          }}>
-            Use keyword search
-          </button>
-        </p>
+                : "AI search matches concepts in published materials."}</p>
+          <div className={s.searchModeActions}>
+            {fallback === "unavailable" && !edited && (
+              <button type="button" onClick={() => {
+                input.current?.focus();
+                retry();
+              }}>
+                <RotateCw aria-hidden="true" /> Retry AI search
+              </button>
+            )}
+            <button type="button" onClick={useKeywords}>Use keyword search</button>
+          </div>
+        </div>
       )}
       <div className={s.toolbar}>
         <div className={s.tabs} role="group" aria-label="Resource type">
@@ -333,10 +342,14 @@ export function Discovery({
       <div className={s.status}>
         <span role="status">
           {loading
-            ? "Looking for resources…"
+            ? ai ? "Searching by meaning…" : "Looking for resources…"
             : failed
               ? "Library unavailable"
-              : count +
+              : ai && fallback
+                ? `${count} keyword ${count === 1 ? "match" : "matches"}`
+                : ai && count > 0
+                  ? `${count} semantic ${count === 1 ? "match" : "matches"}`
+                  : count +
                 " resource" +
                 (count === 1 ? "" : "s") +
                 (count === 50 ? " shown" : "")}
@@ -361,7 +374,9 @@ export function Discovery({
             {failed
               ? "The library didn’t respond. Try again without losing your filters."
               : filtered
-                ? "Try a shorter search or clear the filters to see the full collection."
+                ? ai
+                  ? "Try describing the concept another way, or use keyword search for an exact title."
+                  : "Try a shorter search or clear the filters to see the full collection."
                 : "Upload the first set of course materials to get started."}
           </p>
           {failed ? (
