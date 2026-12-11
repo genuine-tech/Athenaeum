@@ -8,6 +8,7 @@ import { uploadTitleFromFile } from "@/lib/upload-file";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import FilePicker from "./FilePicker";
+import { postUpload, type UploadProgress } from "./postUpload";
 import ResourceDetails from "./ResourceDetails";
 import { useUploadSubjects } from "./useUploadSubjects";
 import {
@@ -21,7 +22,7 @@ import styles from "./picker.module.css";
 
 type Submission =
   | { state: "idle" }
-  | { state: "uploading" }
+  | { state: "uploading"; progress: UploadProgress }
   | { state: "error"; problem: UploadProblem }
   | { state: "saved"; upload: SavedUpload };
 
@@ -101,7 +102,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
     }
 
     inFlight.current = true;
-    setSubmission({ state: "uploading" });
+    setSubmission({ state: "uploading", progress: { phase: "preparing" } });
 
     try {
       const {
@@ -119,18 +120,16 @@ function UploadForm({ linkedSubject, pageHeading }: {
       if (supersedesResourceId)
         formData.append("supersedes_resource_id", supersedesResourceId);
 
-      const response = await fetch("/api/resources/upload", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        body: formData,
-      });
+      const response = await postUpload(formData, session.access_token, (progress) =>
+        setSubmission({ state: "uploading", progress }),
+      );
 
       if (response.status === 401) {
         setSubmission({ state: "error", problem: signInProblem });
         return;
       }
 
-      const data: {
+      const data = response.data as {
         error?: unknown;
         replacementSkipped?: unknown;
         resource?: {
@@ -139,9 +138,9 @@ function UploadForm({ linkedSubject, pageHeading }: {
           file_url?: unknown;
           status?: unknown;
         };
-      } | null = await response.json().catch(() => null);
+      } | null;
 
-      if (!response.ok) {
+      if (response.status < 200 || response.status >= 300) {
         const rejectionMessage =
           typeof data?.error === "string"
             ? data.error
@@ -233,7 +232,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
           />
 
           <UploadFeedback
-            uploading={uploading}
+            progress={submission.state === "uploading" ? submission.progress : null}
             problem={submission.state === "error" ? submission.problem : null}
             signInSubject={chosenSubject ?? linkedSubject}
           />

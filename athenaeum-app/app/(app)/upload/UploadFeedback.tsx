@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { uploadSignInHref } from "@/lib/auth-navigation";
+import type { UploadProgress } from "./postUpload";
 import ReceiptStatus from "./ReceiptStatus";
 import styles from "./feedback.module.css";
 
@@ -28,26 +29,35 @@ export type SavedUpload = {
 };
 
 export function UploadFeedback({
-  uploading,
+  progress,
   problem,
   signInSubject,
 }: {
-  uploading: boolean;
+  progress: UploadProgress | null;
   problem: UploadProblem | null;
   signInSubject: string;
 }) {
+  const percent = progress?.phase === "sending" ? progress.percent : undefined;
   return (
     <>
-      <div role="status">
-        {uploading && (
-          <div className={styles.waiting}>
-            <p>Keep this tab open while Athenaeum saves your resource.</p>
+      {progress && (
+        <div className={styles.waiting}>
+          <p role="status" className={styles.progressLabel}>
+            {progress.phase === "preparing"
+              ? "Preparing your upload…"
+              : progress.phase === "sending"
+                ? "Sending your file…"
+                : "File sent. Saving your resource…"}
+          </p>
+          {percent !== undefined ? (
+            <progress className={styles.transferProgress} aria-label="File transfer progress" max={100} value={percent} />
+          ) : (
             <div className={styles.track} aria-hidden="true">
               <span />
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       {problem && (
         <div className={styles.problem}>
           <TriangleAlert aria-hidden="true" />
