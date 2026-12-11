@@ -294,9 +294,7 @@ function Reader({ id }: { id: string }) {
             </dl>
             {r.supersedes_resource_id && (
               <Link
-                href={
-                  "/resources/" + encodeURIComponent(r.supersedes_resource_id)
-                }
+                href={resourceHref(r.supersedes_resource_id, params)}
               >
                 Previous edition <ArrowUpRight />
               </Link>
