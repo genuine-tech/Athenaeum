@@ -20,6 +20,9 @@ export async function processResource(id: string) {
     if (fetchError || !resource) {
       return NextResponse.json({ error: 'Resource not found' }, { status: 404 });
     }
+    if (resource.status !== 'processing') {
+      return NextResponse.json({ status: resource.status, skipped: true });
+    }
 
     // Download the file content for classification
     const file = await readUploadBytes(resource.file_url, process.env.NEXT_PUBLIC_SUPABASE_URL!);
@@ -36,35 +39,12 @@ export async function processResource(id: string) {
       filePart
     );
 
-    // Determine status based on classification + role (§22)
-    // For seamless testing and hackathon demo, ensure valid academic uploads are 'ready' immediately
-    let status: string = 'ready';
-    if (!classification.is_academic_content && classification.confidence < 0.3) {
-      status = 'needs_review';
-    } else {
-      status = 'ready';
-    }
+    const status = classification.is_academic_content && classification.confidence >= 0.6
+      ? 'ready'
+      : 'needs_review';
 
-    // Step 2: Update resource with classification
-    const { error: updateError } = await supabase
-      .from('resources')
-      .update({
-        resource_type: classification.resource_type,
-        ai_summary: classification.summary,
-        ai_tags: classification.tags,
-        ai_confidence: classification.confidence,
-        is_academic_content: classification.is_academic_content,
-        academic_year: classification.academic_year_guess,
-        status,
-      })
-      .eq('id', id);
-
-    if (updateError) {
-      console.error('Update error:', updateError);
-    }
-
-    // Try to match/update subject if we got a guess and none was provided
-    if (!resource.subject_id && classification.subject_guess) {
+    let subjectId = resource.subject_id;
+    if (!subjectId) {
       const { data: matchedSubject } = await supabase
         .from('subjects')
         .select('id')
@@ -72,12 +52,7 @@ export async function processResource(id: string) {
         .limit(1)
         .single();
 
-      if (matchedSubject) {
-        await supabase
-          .from('resources')
-          .update({ subject_id: matchedSubject.id })
-          .eq('id', id);
-      }
+      subjectId = matchedSubject?.id ?? null;
     }
 
     // Step 3: Chunk and embed text
@@ -89,19 +64,40 @@ export async function processResource(id: string) {
     if (chunks.length === 0) chunks.push(classification.summary);
 
     const indexedChunks = [];
-    for (const [index, content] of chunks.entries()) {
-      indexedChunks.push({
-        resource_id: id,
-        chunk_index: index,
-        content,
-        embedding: await embedText(content),
-      });
+    if (status === 'ready') {
+      for (const [index, content] of chunks.entries()) {
+        indexedChunks.push({
+          resource_id: id,
+          chunk_index: index,
+          content,
+          embedding: await embedText(content),
+        });
+      }
+      const { error: indexingError } = await supabase.from('resource_chunks').insert(indexedChunks);
+      if (indexingError) throw new Error('The upload embeddings could not be saved.');
     }
-    const { error: indexingError } = await supabase.from('resource_chunks').insert(indexedChunks);
-    if (indexingError) throw new Error('The upload embeddings could not be saved.');
+
+    const { data: published, error: updateError } = await supabase
+      .from('resources')
+      .update({
+        resource_type: classification.resource_type,
+        ai_summary: classification.summary,
+        ai_tags: classification.tags,
+        ai_confidence: classification.confidence,
+        is_academic_content: classification.is_academic_content,
+        academic_year: classification.academic_year_guess,
+        subject_id: subjectId,
+        status,
+      })
+      .eq('id', id)
+      .eq('status', 'processing')
+      .select('id')
+      .maybeSingle();
+    if (updateError) throw new Error('The upload classification could not be saved.');
+    if (!published) return NextResponse.json({ skipped: true });
 
     // Step 4: F-07 Freshness/duplicate detection
-    if (status === 'ready' || status === 'pending_approval') {
+    if (status === 'ready') {
       try {
         await detectDuplicates(supabase, id, chunks[0] || textContent);
       } catch {
@@ -110,7 +106,7 @@ export async function processResource(id: string) {
     }
 
     // Step 5: F-16 — Update superseded resource if applicable
-    if (resource.supersedes_resource_id) {
+    if (status === 'ready' && resource.supersedes_resource_id) {
       await supabase
         .from('resources')
         .update({
@@ -129,10 +125,12 @@ export async function processResource(id: string) {
     console.error('Process error:', error);
 
     // Fallback: set to needs_review
-    await supabase
+    const { error: reviewError } = await supabase
       .from('resources')
       .update({ status: 'needs_review' })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('status', 'processing');
+    if (reviewError) console.error('Could not save the upload review status.');
 
     return NextResponse.json({ error: 'Processing failed — routed to manual review' }, { status: 500 });
   }
