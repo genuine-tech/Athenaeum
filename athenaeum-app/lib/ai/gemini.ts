@@ -33,9 +33,9 @@ export async function classifyResource(
   retries = 1
 ): Promise<ClassificationResult> {
   const model = genAI.getGenerativeModel({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     systemInstruction: CLASSIFY_SYSTEM_PROMPT,
-    safetySettings,
+    generationConfig: { responseMimeType: 'application/json' },
   });
 
   const promptParts: any[] = [CLASSIFY_USER_PROMPT(fileType, fileName, textContent)];
