@@ -6,8 +6,9 @@ import {
   BarChart3, 
   CheckCircle2, 
   Plus, 
-  Sparkles, 
   Loader2,
+  Upload,
+  ArrowDown,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -36,6 +37,7 @@ export default function AnalyticsPage() {
 
   const { user, profile, switchRole } = useAuth();
   const canAddSubject = Boolean(user && (profile?.role === "faculty" || profile?.role === "admin"));
+  const hasResources = Boolean(data && data.totalResources > 0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -122,10 +124,19 @@ export default function AnalyticsPage() {
           <h1>Campus <em>analytics</em></h1>
           <p>Resource Vault activity and subject coverage.</p>
         </div>
-        {canAddSubject && (
-          <button type="button" className={styles.primary} onClick={() => setShowAddSubject(true)}>
-            <Plus aria-hidden="true" /> Add subject
-          </button>
+        {(hasResources || canAddSubject) && (
+          <div className={styles.mastheadActions}>
+            {hasResources && (
+              <Link className={styles.secondary} href="/upload">
+                <Upload aria-hidden="true" /> Upload a resource
+              </Link>
+            )}
+            {canAddSubject && (
+              <button type="button" className={styles.primary} onClick={() => setShowAddSubject(true)}>
+                <Plus aria-hidden="true" /> Add subject
+              </button>
+            )}
+          </div>
         )}
       </header>
 
@@ -147,43 +158,23 @@ export default function AnalyticsPage() {
 
       {data && (
         <>
-          <div className={formatStyles.layout}>
-            <ResourceFormats readyResources={data.readyResources} distribution={data.typeDistribution} />
-
-            <div className="glass-luxury-card p-6 flex flex-col justify-between">
-              <div>
-                <h3 className="text-sm font-bold mb-2 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-orange-400" />
-                  Ingestion configuration
-                </h3>
-                <p className="text-xs text-slate-400 mb-4">
-                  Models and index settings for resource processing.
-                </p>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between py-2 border-b border-white/5">
-                    <span className="text-slate-400">Embedding Dimension:</span>
-                    <span className="font-mono">768 (pgvector)</span>
-                  </div>
-                  <div className="flex justify-between py-2 border-b border-white/5">
-                    <span className="text-slate-400">Vector Index Engine:</span>
-                    <span className="font-mono">HNSW Cosine Ops</span>
-                  </div>
-                  <div className="flex justify-between py-2 border-b border-white/5">
-                    <span className="text-slate-400">Classifier Model:</span>
-                    <span className="font-mono">gemini-2.5-flash</span>
-                  </div>
+          <div className={formatStyles.layout} data-empty={data.totalResources === 0}>
+            {data.totalResources === 0 && (
+              <section className={styles.starter} aria-labelledby="analytics-first-upload">
+                <div className={styles.starterIcon} aria-hidden="true"><Upload /></div>
+                <h2 id="analytics-first-upload">Add your first resource</h2>
+                <p>Upload notes, slides, or a past paper. Once ready, it will count toward its subject’s coverage.</p>
+                <div className={styles.starterActions}>
+                  <Link className={styles.primary} href="/upload">Upload a resource</Link>
+                  {data.coverageGaps.length > 0 && (
+                    <a href="#coverage-gaps">
+                      Find a subject <ArrowDown aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
-              </div>
-
-              <div className="pt-4 mt-4 border-t border-white/10">
-                <Link
-                  href="/upload"
-                  className="btn-glass-secondary w-full py-2.5 text-xs flex items-center justify-center gap-2"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Upload Departmental Material
-                </Link>
-              </div>
-            </div>
+              </section>
+            )}
+            <ResourceFormats readyResources={data.readyResources} distribution={data.typeDistribution} />
           </div>
           <CoverageGaps gaps={data.coverageGaps} totalSubjects={data.totalSubjects} />
         </>

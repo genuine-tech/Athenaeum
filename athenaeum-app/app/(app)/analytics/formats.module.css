@@ -1,6 +1,5 @@
 .layout {
   display: grid;
-  align-items: start;
   gap: 15px;
 }
 
@@ -248,7 +247,7 @@ label.line:hover {
 }
 
 @container (min-width: 825px) {
-  .layout {
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  .layout[data-empty="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   }
 }

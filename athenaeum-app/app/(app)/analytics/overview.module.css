@@ -37,6 +37,12 @@
   color: var(--accent);
 }
 
+.mastheadActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .masthead p,
 .overviewHeader p,
 .roleNotice p {
@@ -79,6 +85,85 @@
 .secondary[aria-disabled="true"] {
   cursor: wait;
   opacity: 0.7;
+}
+
+.starter {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding: clamp(15px, 2.4cqi, 28px);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--accent) 13%, transparent), transparent 78%),
+    var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.starterIcon {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  margin-bottom: 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.starterIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.starter h2 {
+  font: 400 clamp(27px, 3.1cqi, 36px) / 1.08 var(--display-font);
+  letter-spacing: -0.04em;
+}
+
+.starter p {
+  max-width: 42ch;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.starterActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 13px;
+  margin-top: 14px;
+}
+
+.starterActions a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.starterActions .primary:hover {
+  background: color-mix(in srgb, var(--action) 88%, var(--action-ink));
+}
+
+.starterActions a[href^="#"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.starterActions a[href^="#"]:hover {
+  text-decoration: underline;
+}
+
+.starterActions a[href^="#"] svg {
+  width: 14px;
+  height: 14px;
 }
 
 .primary svg,
