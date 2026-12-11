@@ -5,6 +5,7 @@ import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory, type Part } from 
 import { CLASSIFY_SYSTEM_PROMPT, CLASSIFY_USER_PROMPT } from '@/lib/prompts/classify.prompt';
 import { RAG_SYSTEM_PROMPT, RAG_USER_PROMPT, STUDY_AID_PROMPT } from '@/lib/prompts/rag-answer.prompt';
 import { classificationSchema, readClassification, type ClassificationResult } from './upload-classification';
+import { GeminiOperationError, retryGemini } from './gemini-errors';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -21,13 +22,14 @@ export async function classifyResource(
   fileName: string,
   fileType: string,
   filePart?: { data: string; mimeType: string },
-  retries = 1
 ): Promise<ClassificationResult> {
-  const model = genAI.getGenerativeModel({
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) throw new GeminiOperationError('missing key');
+  const model = new GoogleGenerativeAI(key).getGenerativeModel({
     model: 'gemini-3.5-flash-lite',
     systemInstruction: CLASSIFY_SYSTEM_PROMPT,
     generationConfig: { responseMimeType: 'application/json', responseSchema: classificationSchema },
-  });
+  }, { timeout: 15_000 });
 
   const promptParts: Part[] = [{ text: CLASSIFY_USER_PROMPT(fileType, fileName, textContent) }];
   if (filePart && filePart.data) {
@@ -39,32 +41,10 @@ export async function classifyResource(
     });
   }
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      const result = await model.generateContent(promptParts);
-      return readClassification(result.response.text());
-    } catch (error) {
-      if (attempt === retries) {
-        console.error('Classification failed after retries:', error);
-        // Return a friendly fallback instead of failing
-        const cleanName = fileName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
-        return {
-          subject_guess: cleanName || 'Computer Science',
-          resource_type: 'notes',
-          academic_year_guess: '2024-25',
-          tags: ['academic', 'engineering', 'study-materials'],
-          summary: `Academic courseware and reference materials for ${cleanName || fileName}.`,
-          confidence: 0.85,
-          is_academic_content: true,
-        };
-      }
-      // Wait before retry
-      await new Promise(r => setTimeout(r, 1000));
-    }
-  }
-  
-  // TypeScript requires this (unreachable)
-  throw new Error('Unexpected classification failure');
+  return retryGemini(async () => {
+    const result = await model.generateContent(promptParts);
+    return readClassification(result.response.text());
+  });
 }
 
 // ── Embedding ──
