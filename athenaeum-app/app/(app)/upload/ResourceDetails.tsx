@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { BookOpen, ChevronDown, History, Link2, Type } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import type { UploadSubjects } from "./useUploadSubjects";
 import styles from "./details.module.css";
 
-type Subject = { id: string; name: string; code: string | null };
 type OlderResource = {
   id: string;
   title: string;
@@ -16,8 +16,11 @@ type Options<T> =
 type Props = {
   title: string;
   subjectId: string;
+  linkedSubject: string;
+  subjects: UploadSubjects;
   versionId: string;
   disabled: boolean;
+  onRetrySubjects: () => void;
   onTitleChange: (title: string) => void;
   onSubjectChange: (subjectId: string) => void;
   onVersionChange: (versionId: string) => void;
@@ -26,41 +29,21 @@ type Props = {
 export default function ResourceDetails({
   title,
   subjectId,
+  linkedSubject,
+  subjects,
   versionId,
   disabled,
+  onRetrySubjects,
   onTitleChange,
   onSubjectChange,
   onVersionChange,
 }: Props) {
-  const [subjects, setSubjects] = useState<Options<Subject>>({
-    state: "loading",
-  });
-  const [subjectRetry, setSubjectRetry] = useState(0);
   const [versionsRequested, setVersionsRequested] = useState(false);
   const [versionRetry, setVersionRetry] = useState(0);
   const [versionResult, setVersionResult] = useState<{
     subjectId: string;
     options: Options<OlderResource>;
   } | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadSubjects() {
-      const { data, error } = await createClient()
-        .from("subjects")
-        .select("id, name, code")
-        .order("name")
-        .abortSignal(controller.signal);
-
-      if (!controller.signal.aborted) {
-        setSubjects(
-          error ? { state: "error" } : { state: "ready", items: data ?? [] },
-        );
-      }
-    }
-    void loadSubjects();
-    return () => controller.abort();
-  }, [subjectRetry]);
 
   useEffect(() => {
     if (!versionsRequested) return;
@@ -98,14 +81,23 @@ export default function ResourceDetails({
     (resource) => resource.id === versionId,
   );
   const subjectChoices = subjects.state === "ready" ? subjects.items : [];
+  const linkedFailed = subjects.state === "ready" && subjects.linkedSubjectFailed && !!linkedSubject;
   const subjectHelp =
     subjects.state === "loading"
-      ? "Loading subjects. Automatic detection is available."
+      ? linkedSubject
+        ? "Checking the subject from your link…"
+        : "Loading subjects. Automatic detection is available."
       : subjects.state === "error"
         ? "Subjects couldn't load. Automatic detection is available."
-        : !subjectChoices.length
-          ? "No subjects are listed yet. Athenaeum will try to detect the subject."
-          : "Choose a subject or let Athenaeum detect it from the file.";
+        : linkedSubject
+          ? linkedFailed
+            ? "The linked subject couldn't be checked. Choose one or use automatic detection."
+            : subjectId
+              ? "Subject selected from your link. You can change it."
+              : "The linked subject is no longer listed. Choose one or use automatic detection."
+          : subjectChoices.length
+            ? "Choose a subject or let Athenaeum detect it from the file."
+            : "No subjects are listed yet. Athenaeum will try to detect the subject.";
   const versionHelp =
     !versions || versions.state === "loading"
       ? "Loading recent resources..."
@@ -168,14 +160,11 @@ export default function ResourceDetails({
             <p id="resource-subject-help" role="status">
               {subjectHelp}
             </p>
-            {subjects.state === "error" && (
+            {(subjects.state === "error" || linkedFailed) && (
               <button
                 type="button"
                 disabled={disabled}
-                onClick={() => {
-                  setSubjects({ state: "loading" });
-                  setSubjectRetry((attempt) => attempt + 1);
-                }}
+                onClick={onRetrySubjects}
               >
                 Retry subjects
               </button>

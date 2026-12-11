@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState, type RefObject } from "react";
 import { Upload } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { uploadSubjectId } from "@/lib/upload-subject";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import FilePicker from "./FilePicker";
 import ResourceDetails from "./ResourceDetails";
+import { useUploadSubjects } from "./useUploadSubjects";
 import {
   UploadFeedback,
   UploadReceipt,
@@ -33,15 +36,53 @@ const unconfirmedProblem: UploadProblem = {
 };
 
 export default function UploadPage() {
+  const pageHeading = useRef<HTMLHeadingElement>(null);
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      <header className={styles.intro}>
+        <span>Campus library</span>
+        <h1 ref={pageHeading} tabIndex={-1}>
+          Upload a <em>resource</em>
+        </h1>
+        <p>
+          Share notes, slides or past papers. Athenaeum will suggest topics and
+          tags.
+        </p>
+      </header>
+
+      <Suspense fallback={<p role="status">Opening upload form…</p>}>
+        <UploadFromLink pageHeading={pageHeading} />
+      </Suspense>
+    </div>
+  );
+}
+
+function UploadFromLink({ pageHeading }: { pageHeading: RefObject<HTMLHeadingElement | null> }) {
+  const linkedSubject = uploadSubjectId(useSearchParams().get("subject"));
+  return <UploadForm key={linkedSubject} linkedSubject={linkedSubject} pageHeading={pageHeading} />;
+}
+
+function UploadForm({ linkedSubject, pageHeading }: {
+  linkedSubject: string;
+  pageHeading: RefObject<HTMLHeadingElement | null>;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [subjectId, setSubjectId] = useState("");
+  const [chosenSubject, setChosenSubject] = useState<string | null>(null);
   const [supersedesResourceId, setSupersedesResourceId] = useState("");
   const [editedTitle, setEditedTitle] = useState(false);
   const [submission, setSubmission] = useState<Submission>({ state: "idle" });
   const inFlight = useRef(false);
-  const pageHeading = useRef<HTMLHeadingElement>(null);
   const { user } = useAuth();
+  const { subjects, retrySubjects } = useUploadSubjects(linkedSubject);
+  const suggestedSubject = chosenSubject === null ? linkedSubject : "";
+  const subjectLoading = Boolean(suggestedSubject && subjects.state === "loading");
+  const subjectId = chosenSubject ?? (
+    subjects.state === "ready" && subjects.items.some(({ id }) => id === suggestedSubject)
+      ? suggestedSubject
+      : ""
+  );
   const uploading = submission.state === "uploading";
 
   function selectFile(next: File | null) {
@@ -52,7 +93,7 @@ export default function UploadPage() {
 
   async function handleUpload() {
     const cleanTitle = title.trim();
-    if (!file || !cleanTitle || inFlight.current) return;
+    if (!file || !cleanTitle || subjectLoading || inFlight.current) return;
 
     if (!user) {
       setSubmission({ state: "error", problem: signInProblem });
@@ -143,7 +184,7 @@ export default function UploadPage() {
       setFile(null);
       setTitle("");
       setEditedTitle(false);
-      setSubjectId("");
+      setChosenSubject(null);
       setSupersedesResourceId("");
     } catch {
       setSubmission({ state: "error", problem: unconfirmedProblem });
@@ -153,18 +194,7 @@ export default function UploadPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <header className={styles.intro}>
-        <span>Campus library</span>
-        <h1 ref={pageHeading} tabIndex={-1}>
-          Upload a <em>resource</em>
-        </h1>
-        <p>
-          Share notes, slides or past papers. Athenaeum will suggest topics and
-          tags.
-        </p>
-      </header>
-
+    <>
       {submission.state === "saved" ? (
         <div className="glass-panel">
           <UploadReceipt
@@ -188,14 +218,17 @@ export default function UploadPage() {
           <ResourceDetails
             title={title}
             subjectId={subjectId}
+            linkedSubject={suggestedSubject}
+            subjects={subjects}
             versionId={supersedesResourceId}
             disabled={uploading}
+            onRetrySubjects={retrySubjects}
             onTitleChange={(value) => {
               setTitle(value);
               setEditedTitle(!!value.trim());
             }}
             onSubjectChange={(value) => {
-              setSubjectId(value);
+              setChosenSubject(value);
               setSupersedesResourceId("");
             }}
             onVersionChange={setSupersedesResourceId}
@@ -208,7 +241,7 @@ export default function UploadPage() {
 
           <button
             type="submit"
-            disabled={!file || !title.trim()}
+            disabled={!file || !title.trim() || subjectLoading}
             aria-disabled={uploading || undefined}
             className={`btn-glass-primary w-full min-h-11 py-3 mt-6 text-sm flex items-center justify-center gap-2 ${feedbackStyles.submit}`}
           >
@@ -217,6 +250,6 @@ export default function UploadPage() {
           </button>
         </form>
       )}
-    </div>
+    </>
   );
 }
