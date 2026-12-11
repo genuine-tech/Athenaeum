@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { embedText } from '@/lib/ai/gemini';
 import { readSemanticSearch } from '@/lib/vault-search';
+import { keywordMatches } from './keyword-matches';
 
 // F-05: Semantic Search
 // POST — Embed query → pgvector similarity search → ranked results
@@ -65,29 +66,10 @@ async function search(body: unknown, signal: AbortSignal) {
         results = [];
       }
 
-    } catch (aiError) {
+    } catch {
       if (signal.aborted) return new NextResponse(null, { status: 499 });
-      console.error('Semantic search failed, falling back to keyword:', aiError);
-      
-      // Keyword fallback (§22)
-      let keywordQuery = supabase
-        .from('resources')
-        .select(`
-          *,
-          subjects(id, name, code),
-          profiles!uploader_id(id, full_name, role)
-        `)
-        .eq('status', 'ready')
-        .or(`title.ilike.%${query}%,ai_summary.ilike.%${query}%,ai_tags.cs.{${query}}`);
-
-      if (subject_id) {
-        keywordQuery = keywordQuery.eq('subject_id', subject_id);
-      }
-
-      if (resource_type) keywordQuery = keywordQuery.eq('resource_type', resource_type);
-      const { data: keywordResults, error: keywordError } = await keywordQuery.abortSignal(signal);
-      if (keywordError) throw keywordError;
-      results = keywordResults || [];
+      console.warn('Vault semantic search unavailable. Attempting keyword search.');
+      results = await keywordMatches(supabase, input, signal);
       
       return NextResponse.json({ 
         results,
@@ -98,9 +80,9 @@ async function search(body: unknown, signal: AbortSignal) {
 
     return NextResponse.json({ results, fallback: false });
 
-  } catch (error) {
+  } catch {
     if (signal.aborted) return new NextResponse(null, { status: 499 });
-    console.error('Search error:', error);
+    console.error('Vault search failed.');
     return NextResponse.json({ error: 'Search failed' }, { status: 500 });
   }
 }
