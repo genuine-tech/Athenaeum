@@ -7,6 +7,7 @@ import type { Resource } from "./resource";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
+import resultStyles from "./cards.module.css";
 const ResourceConstellation = dynamic(
   () => import("@/components/3d/ResourceConstellation"),
   { ssr: false, loading: () => <p role="status">Opening constellation…</p> },
@@ -134,15 +135,17 @@ function Vault() {
                     <td>
                       <Link
                         href={`/resources/${resource.id}`}
-                        className="font-semibold text-slate-200 group-hover:text-orange-400 transition-colors flex flex-col"
+                        className={resultStyles.tableTitle}
                       >
-                        <span>{resource.title}</span>
-                        {resource.ai_summary && (
-                          <span className="text-[11px] text-slate-400 line-clamp-1 font-normal">
-                            {resource.ai_summary}
-                          </span>
-                        )}
+                        {resource.title}
                       </Link>
+                      {resource.match_excerpt ? (
+                        <p className={resultStyles.tableMatch}>
+                          <strong>Matching passage</strong> {resource.match_excerpt}
+                        </p>
+                      ) : resource.ai_summary && (
+                        <p className={resultStyles.tableSummary}>{resource.ai_summary}</p>
+                      )}
                     </td>
                     <td>
                       <span className="text-xs text-slate-300">
