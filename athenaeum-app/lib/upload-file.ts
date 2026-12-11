@@ -10,6 +10,11 @@ export const accept = Object.keys(types)
   .map((ext) => "." + ext)
   .join(",");
 export const maxBytes = 25 * 1024 * 1024;
+
+export function uploadTitleFromFile(name: string) {
+  return name.replace(/\.[^.]+$/, "").replace(/[_\s]+/g, " ").trim();
+}
+
 function expectedType(name: string) {
   const ext = name.match(/\.([^.]+)$/)?.[1].toLowerCase();
   return ext && Object.hasOwn(types, ext)

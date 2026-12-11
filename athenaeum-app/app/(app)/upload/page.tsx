@@ -4,6 +4,7 @@ import { Suspense, useRef, useState, type RefObject } from "react";
 import { Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { uploadSubjectId } from "@/lib/upload-subject";
+import { uploadTitleFromFile } from "@/lib/upload-file";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import FilePicker from "./FilePicker";
@@ -68,13 +69,13 @@ function UploadForm({ linkedSubject, pageHeading }: {
   pageHeading: RefObject<HTMLHeadingElement | null>;
 }) {
   const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
+  const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const [chosenSubject, setChosenSubject] = useState<string | null>(null);
   const [supersedesResourceId, setSupersedesResourceId] = useState("");
-  const [editedTitle, setEditedTitle] = useState(false);
   const [submission, setSubmission] = useState<Submission>({ state: "idle" });
   const inFlight = useRef(false);
   const { user } = useAuth();
+  const title = titleOverride ?? uploadTitleFromFile(file?.name ?? "");
   const { subjects, retrySubjects } = useUploadSubjects(linkedSubject);
   const suggestedSubject = chosenSubject === null ? linkedSubject : "";
   const subjectLoading = Boolean(suggestedSubject && subjects.state === "loading");
@@ -86,7 +87,6 @@ function UploadForm({ linkedSubject, pageHeading }: {
   const uploading = submission.state === "uploading";
 
   function selectFile(next: File | null) {
-    if (!editedTitle) setTitle(next?.name.replace(/\.[^/.]+$/, "") ?? "");
     setFile(next);
     setSubmission({ state: "idle" });
   }
@@ -182,8 +182,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
         },
       });
       setFile(null);
-      setTitle("");
-      setEditedTitle(false);
+      setTitleOverride(null);
       setChosenSubject(null);
       setSupersedesResourceId("");
     } catch {
@@ -223,10 +222,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
             versionId={supersedesResourceId}
             disabled={uploading}
             onRetrySubjects={retrySubjects}
-            onTitleChange={(value) => {
-              setTitle(value);
-              setEditedTitle(!!value.trim());
-            }}
+            onTitleChange={setTitleOverride}
             onSubjectChange={(value) => {
               setChosenSubject(value);
               setSupersedesResourceId("");
