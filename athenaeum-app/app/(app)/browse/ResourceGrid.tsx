@@ -5,6 +5,7 @@ import { useLayoutEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Eye, Sparkles, ThumbsUp, X, Clock3 } from "lucide-react";
 import type { Resource } from "./resource";
+import { resourceHref } from "@/lib/vault-navigation";
 import s from "./cards.module.css";
 
 import {
@@ -105,12 +106,16 @@ function Preview({
   );
 }
 
-export function ResourceGrid({ resources }: { resources: Resource[] }) {
+export function ResourceGrid({ resources, context }: {
+  resources: Resource[];
+  context: Pick<URLSearchParams, "get">;
+}) {
   const [selected, select] = useState<Resource | null>(null);
   return (
     <>
       <div className={s.grid}>
         {resources.map((r) => {
+          const href = resourceHref(r.id, context);
           const title = titleOf(r),
             date = dateLabel(r.created_at);
           const old =
@@ -133,7 +138,7 @@ export function ResourceGrid({ resources }: { resources: Resource[] }) {
                   {subjectOf(r)}
                 </p>
                 <h3>
-                  <Link href={details(r)} title={title}>
+                  <Link href={href} title={title}>
                     {title}
                   </Link>
                 </h3>
@@ -178,7 +183,7 @@ export function ResourceGrid({ resources }: { resources: Resource[] }) {
                 </Link>
                 <Link
                   className={s.open}
-                  href={details(r)}
+                  href={href}
                   aria-label={"Open " + title}
                   title="Open resource"
                 >

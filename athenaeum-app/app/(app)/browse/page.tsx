@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { ThumbsUp, MessageSquare, ExternalLink } from "lucide-react";
-import { Discovery, readFilters, useFilters, type View } from "./Discovery";
+import { Discovery, useFilters, type View } from "./Discovery";
 import { ResourceGrid } from "./ResourceGrid";
 import type { Resource } from "./resource";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import resultStyles from "./cards.module.css";
 import type { VaultFallback } from "@/lib/vault-search";
+import { readVaultFilters } from "@/lib/vault-navigation";
 const ResourceConstellation = dynamic(
   () => import("@/components/3d/ResourceConstellation"),
   { ssr: false, loading: () => <p role="status">Opening constellation…</p> },
@@ -40,7 +41,7 @@ type Result = {
 };
 function Vault() {
   const params = useSearchParams();
-  const [filters, update] = useFilters(readFilters(params));
+  const [filters, update] = useFilters(readVaultFilters(params));
   const [viewMode, setViewMode] = useState<View>("grid");
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -226,7 +227,7 @@ function Vault() {
           </div>
         </div>
       ) : (
-        <ResourceGrid resources={resources} />
+        <ResourceGrid resources={resources} context={params} />
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { resourceFormats } from "@/lib/resource-formats";
+import { readVaultFilters } from "@/lib/vault-navigation";
 import { maxSemanticQueryLength, minSemanticQueryLength, normalizeSearchQuery, type VaultFallback } from "@/lib/vault-search";
 import {
   Search,
@@ -35,21 +36,11 @@ export type Filters = {
   type: string;
   ai: boolean;
 };
-export function readFilters(params: URLSearchParams): Filters {
-  const search = params.get("search") || "";
-  const length = normalizeSearchQuery(search).length;
-  return {
-    search,
-    subject: params.get("subject") || "",
-    type: formats.find(([key]) => key === params.get("type"))?.[0] || "",
-    ai: params.get("mode") === "ai" && length >= minSemanticQueryLength && length <= maxSemanticQueryLength,
-  };
-}
 export function useFilters(initial: Filters) {
   const [filters, set] = useState(initial);
   useEffect(() => {
     const restore = () =>
-      set(readFilters(new URLSearchParams(location.search)));
+      set(readVaultFilters(new URLSearchParams(location.search)));
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, []);

@@ -1,7 +1,7 @@
 "use client";
-import { use, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { vaultHref } from "@/lib/vault-navigation";
 import type { Resource } from "../../browse/resource";
 import {
   Cover,
@@ -43,12 +44,17 @@ export default function ResourceDetailPage({
   const { id } = use(params);
   const { user, loading } = useAuth();
   if (loading) return <p role="status">Opening resource…</p>;
-  return <Reader key={id + ":" + (user?.id ?? "guest")} id={id} />;
+  return (
+    <Suspense fallback={<p role="status">Opening resource…</p>}>
+      <Reader key={id + ":" + (user?.id ?? "guest")} id={id} />
+    </Suspense>
+  );
 }
 
 function Reader({ id }: { id: string }) {
   const { user, profile } = useAuth();
   const router = useRouter();
+  const backHref = vaultHref(useSearchParams());
   const [resource, setResource] = useState<Detail | null>(null);
   const [failure, fail] = useState("");
   const [attempt, reload] = useState(0);
@@ -139,7 +145,7 @@ function Reader({ id }: { id: string }) {
             });
       if (!response.ok) throw Error();
       if (action === "delete") {
-        router.replace("/browse");
+        router.replace(backHref);
         return;
       }
       const data = await response.json();
@@ -171,9 +177,9 @@ function Reader({ id }: { id: string }) {
     }
   }
   const back = (
-    <Link className={s.back} href="/browse">
+    <Link className={s.back} href={backHref}>
       <ArrowLeft />
-      Resource Vault
+      {backHref === "/browse" ? "Resource Vault" : "Back to Vault results"}
     </Link>
   );
   if (!resource)
