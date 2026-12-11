@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { classifyResource, embedText } from '@/lib/ai/gemini';
 import { chunkText } from '@/lib/ai/chunk-text';
+import { readUploadBytes } from '@/lib/ai/upload-content';
 
 // F-03: AI Auto-Classification + Chunking + Embedding
 export async function processResource(id: string) {
@@ -20,40 +21,17 @@ export async function processResource(id: string) {
     }
 
     // Download the file content for classification
-    let textContent = '';
-    let filePart: { data: string; mimeType: string } | undefined;
-    try {
-      const fileResponse = await fetch(resource.file_url);
-      if (fileResponse.ok) {
-        const buffer = await fileResponse.arrayBuffer();
-
-        // Pass base64 to Gemini multimodal if size is reasonable (< 15MB)
-        if (buffer.byteLength < 15 * 1024 * 1024) {
-          if (resource.file_type === 'application/pdf') {
-            const base64Data = Buffer.from(buffer).toString('base64');
-            filePart = { data: base64Data, mimeType: 'application/pdf' };
-            textContent = `Academic PDF Document titled: ${resource.title}. Please analyze pages and contents thoroughly.`;
-          } else if (resource.file_type?.startsWith('image/')) {
-            const base64Data = Buffer.from(buffer).toString('base64');
-            filePart = { data: base64Data, mimeType: resource.file_type };
-            textContent = `Academic Diagram / Scanned Note image titled: ${resource.title}.`;
-          } else {
-            textContent = new TextDecoder().decode(buffer).slice(0, 10000);
-          }
-        } else {
-          textContent = `Academic resource titled: ${resource.title}`;
-        }
-      }
-    } catch (err) {
-      console.error('File download error:', err);
-      textContent = `Academic resource titled: ${resource.title}`;
-    }
+    const file = await readUploadBytes(resource.file_url, process.env.NEXT_PUBLIC_SUPABASE_URL!);
+    const fileType = resource.file_type || 'unknown';
+    const useInlineData = ['application/pdf', 'image/png', 'image/jpeg'].includes(fileType);
+    const filePart = useInlineData ? { data: file.toString('base64'), mimeType: fileType } : undefined;
+    const textContent = useInlineData ? '' : new TextDecoder().decode(file).slice(0, 8_000);
 
     // Step 1: Classify with Gemini (multimodal)
     const classification = await classifyResource(
       textContent,
       resource.title,
-      resource.file_type || 'unknown',
+      fileType,
       filePart
     );
 
