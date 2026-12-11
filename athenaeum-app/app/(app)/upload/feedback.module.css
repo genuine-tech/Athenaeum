@@ -219,6 +219,58 @@
   border-color: var(--accent);
 }
 
+.share {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 6px;
+}
+
+.share button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--control-radius);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.share button:hover {
+  background: var(--bg);
+}
+
+.share svg {
+  width: 16px;
+  height: 16px;
+}
+
+.share p {
+  padding-inline: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.share p:empty {
+  padding: 0;
+}
+
+.share input {
+  min-width: 0;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+}
+
 .vault {
   display: flex;
   width: fit-content;

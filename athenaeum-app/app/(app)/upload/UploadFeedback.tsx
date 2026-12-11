@@ -4,11 +4,12 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  Copy,
   FileText,
   Plus,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadSignInHref } from "@/lib/auth-navigation";
 import type { UploadProgress } from "./postUpload";
 import ReceiptStatus from "./ReceiptStatus";
@@ -84,10 +85,31 @@ export function UploadReceipt({
   onUploadAnother: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const manualField = useRef<HTMLInputElement>(null);
+  const [copy, setCopy] = useState<
+    { state: "idle" | "copied" } | { state: "manual"; url: string }
+  >({ state: "idle" });
+  const resourceHref = `/resources/${encodeURIComponent(upload.resourceId)}`;
 
   useEffect(() => {
     heading.current?.focus();
   }, []);
+
+  useEffect(() => {
+    if (copy.state !== "manual") return;
+    manualField.current?.focus();
+    manualField.current?.select();
+  }, [copy]);
+
+  async function copyResourceLink() {
+    const url = new URL(resourceHref, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopy({ state: "copied" });
+    } catch {
+      setCopy({ state: "manual", url });
+    }
+  }
 
   return (
     <section
@@ -132,7 +154,7 @@ export function UploadReceipt({
       <div className={styles.actions}>
         <Link
           className={styles.primary}
-          href={`/resources/${encodeURIComponent(upload.resourceId)}`}
+          href={resourceHref}
         >
           Open resource <ArrowRight aria-hidden="true" />
         </Link>
@@ -143,6 +165,24 @@ export function UploadReceipt({
         >
           <Plus aria-hidden="true" /> Upload another
         </button>
+      </div>
+      <div className={styles.share}>
+        <button type="button" onClick={() => void copyResourceLink()}>
+          <Copy aria-hidden="true" /> Copy resource link
+        </button>
+        <p role="status">
+          {copy.state === "copied" && "Link copied."}
+          {copy.state === "manual" && "Copy the selected link using your device’s copy command."}
+        </p>
+        {copy.state === "manual" && (
+          <input
+            ref={manualField}
+            aria-label="Resource link"
+            readOnly
+            value={copy.url}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        )}
       </div>
       <Link className={styles.vault} href="/browse">
         <BookOpen aria-hidden="true" /> Browse the Resource Vault
