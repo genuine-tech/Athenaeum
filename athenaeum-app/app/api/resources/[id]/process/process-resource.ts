@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { classifyResource, embedText } from '@/lib/ai/gemini';
 import { chunkText } from '@/lib/ai/chunk-text';
 import { readUploadBytes } from '@/lib/ai/upload-content';
+import { readOfficeText } from '@/lib/ai/office-text';
 
 // F-03: AI Auto-Classification + Chunking + Embedding
 export async function processResource(id: string) {
@@ -25,7 +26,7 @@ export async function processResource(id: string) {
     const fileType = resource.file_type || 'unknown';
     const useInlineData = ['application/pdf', 'image/png', 'image/jpeg'].includes(fileType);
     const filePart = useInlineData ? { data: file.toString('base64'), mimeType: fileType } : undefined;
-    const textContent = useInlineData ? '' : new TextDecoder().decode(file).slice(0, 8_000);
+    const textContent = useInlineData ? '' : readOfficeText(file, fileType);
 
     // Step 1: Classify with Gemini (multimodal)
     const classification = await classifyResource(
