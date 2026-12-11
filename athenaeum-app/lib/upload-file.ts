@@ -10,12 +10,23 @@ export const accept = Object.keys(types)
   .map((ext) => "." + ext)
   .join(",");
 export const maxBytes = 25 * 1024 * 1024;
-export function expectedType(name: string) {
+function expectedType(name: string) {
   const ext = name.match(/\.([^.]+)$/)?.[1].toLowerCase();
   return ext && Object.hasOwn(types, ext)
     ? types[ext as keyof typeof types]
     : undefined;
 }
+
+export function normalizeUploadFile(file: File) {
+  const expected = expectedType(file.name);
+  if (!expected || (file.type && file.type !== "application/octet-stream"))
+    return file;
+  return new File([file], file.name, {
+    type: expected,
+    lastModified: file.lastModified,
+  });
+}
+
 export function fileIssue(file: File) {
   if (!file.size)
     return {

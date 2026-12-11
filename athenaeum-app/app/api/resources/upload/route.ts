@@ -1,4 +1,4 @@
-import { fileIssue } from '@/lib/upload-file';
+import { fileIssue, normalizeUploadFile } from '@/lib/upload-file';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 
@@ -21,16 +21,17 @@ export async function POST(request: NextRequest) {
     }
 
     const formData = await request.formData();
-    const file = formData.get('file');
+    const inputFile = formData.get('file');
     const title = formData.get('title');
     const subjectId = formData.get('subject_id') as string;
     const supersedesResourceId = formData.get('supersedes_resource_id') as string | null;
 
-    if (!(file instanceof File) || formData.getAll('file').length !== 1 ||
+    if (!(inputFile instanceof File) || formData.getAll('file').length !== 1 ||
         typeof title !== 'string' || !title.trim()) {
       return NextResponse.json({ error: 'Choose one file and enter a title.' }, { status: 400 });
     }
 
+    const file = normalizeUploadFile(inputFile);
     const issue = fileIssue(file);
     if (issue) {
       return NextResponse.json({ error: issue.message }, { status: issue.status });

@@ -10,7 +10,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { accept, expectedType, fileIssue } from "@/lib/upload-file";
+import { accept, fileIssue, normalizeUploadFile } from "@/lib/upload-file";
 import s from "./picker.module.css";
 
 function Papers() {
@@ -152,16 +152,7 @@ export default function FilePicker({
       setError("Choose one file at a time.");
       return;
     }
-    const raw = files[0],
-      mime = expectedType(raw.name);
-    // Some file managers omit the MIME type for Office documents.
-    const candidate =
-      mime && (!raw.type || raw.type === "application/octet-stream")
-        ? new File([raw], raw.name, {
-            type: mime,
-            lastModified: raw.lastModified,
-          })
-        : raw;
+    const candidate = normalizeUploadFile(files[0]);
     const issue = fileIssue(candidate);
     if (issue) {
       setError(issue.message);
