@@ -1,4 +1,5 @@
 import { fileIssue, normalizeUploadFile } from '@/lib/upload-file';
+import { uploadSubjectId } from '@/lib/upload-subject';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const inputFile = formData.get('file');
     const title = formData.get('title');
-    const subjectId = formData.get('subject_id') as string;
+    const requestedSubject = formData.get('subject_id');
     const supersedesResourceId = formData.get('supersedes_resource_id') as string | null;
 
     if (!(inputFile instanceof File) || formData.getAll('file').length !== 1 ||
@@ -35,6 +36,24 @@ export async function POST(request: NextRequest) {
     const issue = fileIssue(file);
     if (issue) {
       return NextResponse.json({ error: issue.message }, { status: issue.status });
+    }
+
+    const subjectId = typeof requestedSubject === 'string' ? uploadSubjectId(requestedSubject) : '';
+    if (requestedSubject && !subjectId) {
+      return NextResponse.json({ error: 'Choose a listed subject or use automatic detection.' }, { status: 400 });
+    }
+    if (subjectId) {
+      const { data: subject, error: subjectError } = await supabase
+        .from('subjects')
+        .select('id')
+        .eq('id', subjectId)
+        .maybeSingle();
+      if (subjectError) {
+        return NextResponse.json({ error: 'Could not check the subject. Try again.' }, { status: 503 });
+      }
+      if (!subject) {
+        return NextResponse.json({ error: 'That subject is no longer listed. Choose another subject or use automatic detection.' }, { status: 400 });
+      }
     }
 
     // Upload to Supabase Storage
