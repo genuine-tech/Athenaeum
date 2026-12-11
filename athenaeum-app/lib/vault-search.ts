@@ -3,6 +3,7 @@ import { uploadSubjectId as readSubjectId } from "@/lib/upload-subject";
 
 export const minSemanticQueryLength = 3;
 export const maxSemanticQueryLength = 320;
+export type VaultFallback = "unavailable" | "no_semantic_matches";
 
 export function normalizeSearchQuery(query: string) {
   return query.normalize("NFKC").trim().replace(/\s+/g, " ");

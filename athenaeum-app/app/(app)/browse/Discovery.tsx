@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { resourceFormats } from "@/lib/resource-formats";
-import { maxSemanticQueryLength, minSemanticQueryLength, normalizeSearchQuery } from "@/lib/vault-search";
+import { maxSemanticQueryLength, minSemanticQueryLength, normalizeSearchQuery, type VaultFallback } from "@/lib/vault-search";
 import {
   Search,
   X,
@@ -79,7 +79,7 @@ type Props = {
   count: number;
   loading: boolean;
   failed: boolean;
-  fallback: boolean;
+  fallback: VaultFallback | null;
   retry: () => void;
   reset: () => void;
   filtered: boolean;
@@ -276,9 +276,11 @@ export function Discovery({
         <p className={s.note}>
           {edited
             ? "Submit your edit to run a new AI search."
-            : fallback
-            ? "AI search is unavailable. Showing keyword matches."
-            : "AI search matches concepts in processed materials."}{" "}
+            : fallback === "unavailable"
+              ? "AI search is unavailable. Showing keyword matches."
+              : fallback === "no_semantic_matches"
+                ? "No related concepts matched. Showing keyword matches."
+                : "AI search matches concepts in processed materials."}{" "}
           <button onClick={() => {
             setDraft(null);
             update({ search: displayQuery, ai: false });

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import resultStyles from "./cards.module.css";
+import type { VaultFallback } from "@/lib/vault-search";
 const ResourceConstellation = dynamic(
   () => import("@/components/3d/ResourceConstellation"),
   { ssr: false, loading: () => <p role="status">Opening constellation…</p> },
@@ -35,7 +36,7 @@ type Result = {
   key: string;
   items: Resource[];
   failed: boolean;
-  fallback: boolean;
+  fallback: VaultFallback | null;
 };
 function Vault() {
   const params = useSearchParams();
@@ -75,10 +76,12 @@ function Vault() {
         const items = ai ? data.results : data.resources;
         if (!Array.isArray(items)) throw Error();
         if (!signal.aborted)
-          setResult({ key, items, failed: false, fallback: !!data.fallback });
+          setResult({ key, items, failed: false, fallback: data.fallback
+            ? data.fallback_reason === "no_semantic_matches" ? "no_semantic_matches" : "unavailable"
+            : null });
       } catch {
         if (!signal.aborted)
-          setResult({ key, items: [], failed: true, fallback: false });
+          setResult({ key, items: [], failed: true, fallback: null });
       }
     }
     const timer = setTimeout(load, search && !ai ? 240 : 0);
@@ -97,7 +100,7 @@ function Vault() {
         count={resources.length}
         loading={loading}
         failed={!!current?.failed}
-        fallback={!!current?.fallback}
+        fallback={current?.fallback ?? null}
         retry={() => retry((n) => n + 1)}
         reset={() => update({ search: "", subject: "", type: "", ai: false })}
         filtered={!!(search || type || subject)}
