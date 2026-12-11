@@ -267,8 +267,11 @@ function Deck({ cards }: { cards: Card[] }) {
   );
 }
 
-export function StudyDesk({ resource: r }: { resource: Resource }) {
-  const [active, setActive] = useState<Section>("overview");
+export function StudyDesk({ resource: r, initialDocument }: {
+  resource: Resource;
+  initialDocument: boolean;
+}) {
+  const [active, setActive] = useState<Section>(initialDocument ? "file" : "overview");
   const [aids, setAids] = useState<
     Partial<Record<Kind, Aid | "loading" | "error">>
   >({});

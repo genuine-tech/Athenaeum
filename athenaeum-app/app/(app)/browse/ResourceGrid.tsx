@@ -15,15 +15,17 @@ import {
   dateLabel,
   titleOf,
   subjectOf,
-  details,
+  fileInfo,
   copilot,
 } from "./ResourcePresentation";
 
 function Preview({
   resource: r,
+  href,
   close,
 }: {
   resource: Resource;
+  href: string;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -97,8 +99,8 @@ function Preview({
             <Sparkles />
             Ask Copilot
           </Link>
-          <Link href={details(r)}>
-            Open resource <ArrowUpRight />
+          <Link href={href}>
+            Open in Study Desk <ArrowUpRight />
           </Link>
         </footer>
       </div>
@@ -194,7 +196,13 @@ export function ResourceGrid({ resources, context }: {
           );
         })}
       </div>
-      {selected && <Preview resource={selected} close={() => select(null)} />}
+      {selected && (
+        <Preview
+          resource={selected}
+          href={resourceHref(selected.id, context, !!fileInfo(selected).url)}
+          close={() => select(null)}
+        />
+      )}
     </>
   );
 }

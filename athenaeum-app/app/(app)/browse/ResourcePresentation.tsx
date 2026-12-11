@@ -71,9 +71,6 @@ export function titleOf(r: Resource) {
 export function subjectOf(r: Resource) {
   return r.subjects?.name?.trim() || "General collection";
 }
-export function details(r: Resource) {
-  return "/resources/" + encodeURIComponent(r.id);
-}
 export function copilot(r: Resource) {
   return (
     "/chat?q=" +

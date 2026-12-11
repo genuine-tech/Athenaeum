@@ -54,7 +54,9 @@ export default function ResourceDetailPage({
 function Reader({ id }: { id: string }) {
   const { user, profile } = useAuth();
   const router = useRouter();
-  const backHref = vaultHref(useSearchParams());
+  const params = useSearchParams();
+  const backHref = vaultHref(params);
+  const initialDocument = params.get("tab") === "document";
   const [resource, setResource] = useState<Detail | null>(null);
   const [failure, fail] = useState("");
   const [attempt, reload] = useState(0);
@@ -250,7 +252,7 @@ function Reader({ id }: { id: string }) {
           </div>
         </div>
         <div className={s.desk}>
-          <StudyDesk resource={r} />
+          <StudyDesk key={String(initialDocument)} resource={r} initialDocument={initialDocument} />
         </div>
         <aside className={s.side} aria-label="Resource information">
           <Cover resource={r} />

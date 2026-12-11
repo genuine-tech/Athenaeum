@@ -42,8 +42,10 @@ export function vaultHref(params: Params) {
   return query ? `/browse?${query}` : "/browse";
 }
 
-export function resourceHref(id: string, context?: Params) {
+export function resourceHref(id: string, context?: Params, document = false) {
   const path = `/resources/${encodeURIComponent(id)}`;
-  const query = context && vaultQuery(context).toString();
+  const params = context ? vaultQuery(context) : new URLSearchParams();
+  if (document) params.set("tab", "document");
+  const query = params.toString();
   return query ? `${path}?${query}` : path;
 }
