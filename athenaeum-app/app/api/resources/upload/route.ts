@@ -77,9 +77,8 @@ export async function POST(request: NextRequest) {
     const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
     
     const arrayBuffer = await file.arrayBuffer();
-    const { error: uploadError } = await supabase.storage
-      .from('resources')
-      .upload(fileName, arrayBuffer, {
+    const bucket = supabase.storage.from('resources');
+    const { error: uploadError } = await bucket.upload(fileName, arrayBuffer, {
         contentType: file.type,
         upsert: false,
       });
@@ -90,9 +89,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get public URL
-    const { data: { publicUrl } } = supabase.storage
-      .from('resources')
-      .getPublicUrl(fileName);
+    const { data: { publicUrl } } = bucket.getPublicUrl(fileName);
 
     // Get user profile for role-based status
     const { data: profile } = await supabase
@@ -118,6 +115,15 @@ export async function POST(request: NextRequest) {
 
     if (insertError) {
       console.error('Insert error:', insertError);
+      // SQL data and constraint errors confirm the insert was rolled back.
+      // A lost database response may still have created a row that needs the file.
+      if (/^(22|23)/.test(insertError.code)) {
+        const { error: cleanupError } = await bucket.remove([fileName]);
+        if (cleanupError) console.error('Upload cleanup error:', cleanupError);
+        if (insertError.code === '23503' && !cleanupError) {
+          return NextResponse.json({ error: 'A selected item changed while saving. Review the details and try again.' }, { status: 400 });
+        }
+      }
       return NextResponse.json({ error: 'Failed to save resource' }, { status: 500 });
     }
 
