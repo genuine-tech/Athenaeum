@@ -52,7 +52,7 @@ const states = {
 };
 
 type ResourceStatus = keyof typeof states;
-type CheckState = "watching" | "paused" | "unavailable";
+type CheckState = "watching" | "checking" | "paused" | "unavailable";
 
 function readStatus(value: unknown): ResourceStatus | null {
   if (typeof value === "string" && Object.hasOwn(states, value)) {
@@ -78,7 +78,7 @@ export default function ReceiptStatus({
   const label = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (startingStatus && startingStatus !== "processing") return;
+    if (checkAgain === 0 && startingStatus && startingStatus !== "processing") return;
 
     const supabase = createClient();
     const controller = new AbortController();
@@ -103,6 +103,7 @@ export default function ReceiptStatus({
         }
 
         setStatus(latest);
+        setCheckState("watching");
         if (latest !== "processing") return;
 
         if (attempt >= maxChecks) {
@@ -123,13 +124,16 @@ export default function ReceiptStatus({
   }, [resourceId, startingStatus, checkAgain]);
 
   const current = status ? states[status] : null;
-  const canRetry =
-    checkState !== "watching" && (!status || status === "processing");
+  const reviewPending = status === "needs_review" || status === "pending_approval";
+  const canCheck = reviewPending ||
+    (checkState !== "watching" && (!status || status === "processing"));
   const Icon = current?.icon ?? Hourglass;
   const text = current?.label ?? "Checking classification";
   let detail =
     current?.description ?? "Looking up this resource's latest status.";
-  if (checkState === "paused") {
+  if (checkState === "checking") {
+    detail = "Checking the latest status…";
+  } else if (checkState === "paused") {
     detail =
       "Automatic checks have paused. Check again here or open the resource later.";
   } else if (checkState === "unavailable") {
@@ -152,13 +156,14 @@ export default function ReceiptStatus({
         </span>
         <p>{detail}</p>
       </div>
-      {canRetry && (
+      {canCheck && (
         <button
           type="button"
           className={styles.checkAgain}
+          disabled={checkState === "checking"}
           onClick={() => {
             label.current?.focus();
-            setCheckState("watching");
+            setCheckState("checking");
             setCheckAgain((attempt) => attempt + 1);
           }}
         >
