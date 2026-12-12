@@ -1,9 +1,10 @@
-import { Download, Landmark, Loader2, LockKeyhole, RefreshCw } from "lucide-react";
+import { Download, Landmark, ReceiptText, Loader2, LockKeyhole, RefreshCw } from "lucide-react";
 import { recordDate } from "./recordUtils";
-import { useIssuedTicket } from "./useIssuedTicket";
-import styles from "./issued-ticket.module.css";
+import { useIssuedDocument } from "./useIssuedDocument";
+import { documents, type DocumentKind } from "@/lib/campus-document";
+import styles from "./issued-document.module.css";
 
-const messages = {
+const ticketMessages = {
   loading: ["Checking for a ticket…", "Looking for a PDF assigned to your account."],
   empty: ["No ticket available yet", "When your exam office shares a hall ticket with this account, you’ll find it here."],
   expired: ["Download period ended", "Contact your exam office if you need another copy."],
@@ -12,33 +13,44 @@ const messages = {
   changed: ["Check for an updated ticket", "The previous PDF is no longer available. Refresh to check the latest copy."],
 };
 
-export function IssuedTicket({ account }: { account: string }) {
-  const { ticket, refresh, save, download } = useIssuedTicket(account);
-  const state = download === "changed" ? "changed" : ticket.state;
+const feeMessages = {
+  loading: ["Checking for a statement…", "Looking for your latest fee statement."],
+  empty: ["No statement available yet", "When your accounts office shares a statement, it will appear here. Check your university portal for current dues."],
+  expired: ["Download period ended", "Contact your accounts office for a current fee statement."],
+  error: ["Statement check failed", "We couldn’t reach your document. Try again in a moment."],
+  ready: ["Statement ready", "For payments made after the statement date, check your university portal."],
+  changed: ["Check for an updated statement", "The previous PDF is no longer available. Refresh to check the latest copy."],
+};
+
+export function IssuedDocument({ account, kind }: { account: string; kind: DocumentKind }) {
+  const { record, refresh, save, download } = useIssuedDocument(account, kind);
+  const messages = kind === "hall-ticket" ? ticketMessages : feeMessages;
+  const Icon = kind === "hall-ticket" ? Landmark : ReceiptText;
+  const state = download === "changed" ? "changed" : record.state;
   const [title, detail] = messages[state];
   const busy = download === "saving" || state === "loading";
-  const ready = ticket.state === "ready" && state === "ready";
+  const ready = record.state === "ready" && state === "ready";
 
   return (
     <div className={styles.wrap}>
-      <article className={styles.paper} aria-labelledby="ticket-title">
+      <article className={styles.paper} aria-labelledby="document-title">
         <div className={styles.body}>
-          <div className={styles.seal} aria-hidden><Landmark strokeWidth={1.5} /></div>
+          <div className={styles.seal} aria-hidden><Icon strokeWidth={1.5} /></div>
           <div>
             <div className={styles.private}><LockKeyhole aria-hidden /> Private document</div>
             <div role="status" aria-atomic="true">
-              <h3 id="ticket-title">{title}</h3>
+              <h3 id="document-title">{title}</h3>
               <p>{detail}</p>
             </div>
             {ready && (
               <dl className={styles.meta}>
                 <div>
                   <dt>Available through</dt>
-                  <dd><time dateTime={ticket.expiry}>{recordDate(ticket.expiry)?.full}</time> (IST)</dd>
+                  <dd><time dateTime={record.expiry}>{recordDate(record.expiry)?.full}</time> (IST)</dd>
                 </div>
                 <div>
                   <dt>Document</dt>
-                  <dd>PDF · {Math.ceil(ticket.bytes / 1024).toLocaleString("en-IN")} KB</dd>
+                  <dd>PDF · {Math.ceil(record.bytes / 1024).toLocaleString("en-IN")} KB</dd>
                 </div>
               </dl>
             )}
@@ -58,8 +70,8 @@ export function IssuedTicket({ account }: { account: string }) {
         </div>
       </article>
       <p role="status" className={styles.feedback} data-error={download === "error"}>
-        {download === "error" ? "The download failed. Try downloading again or refresh the ticket."
-          : download === "requested" ? "Download requested. Look for hall-ticket.pdf in your browser’s downloads." : ""}
+        {download === "error" ? "The download failed. Try downloading again or refresh the document."
+          : download === "requested" ? `Download requested. Look for ${documents[kind].filename} in your browser’s downloads.` : ""}
       </p>
     </div>
   );

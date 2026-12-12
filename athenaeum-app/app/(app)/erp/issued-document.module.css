@@ -45,7 +45,7 @@
   text-wrap: balance;
 }
 .body p, .feedback {
-  max-width: 47ch;
+  max-width: 52ch;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.55;

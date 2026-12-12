@@ -13,7 +13,7 @@ import DigitalLibrary, {
 } from "./DigitalLibrary";
 import Fees, { type FeeRecords } from "./Fees";
 import Grades, { PublishedResults, type GradeRecords } from "./Grades";
-import { IssuedTicket } from "./IssuedTicket";
+import { IssuedDocument } from "./IssuedDocument";
 import HallTicket, { type HallTicketRecord } from "./HallTicket";
 import Notices, { defaultNoticeFilters, type NoticeRecord } from "./Notices";
 import Timetable, {
@@ -44,6 +44,7 @@ function Records({ account }: { account?: string }) {
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const activeTab = useCampusSection();
+  const documentKind = activeTab === "hall-ticket" ? "hall-ticket" : activeTab === "fees" ? "fee-statement" : null;
   const sectionHeading = useRef<HTMLHeadingElement>(null);
 
   // Timetable active day
@@ -91,8 +92,8 @@ function Records({ account }: { account?: string }) {
       noticeCount={data?.notices.length}
       headingRef={sectionHeading}
     >
-      {activeTab === "hall-ticket" && account ? (
-        <IssuedTicket key={account} account={account} />
+      {documentKind && account ? (
+        <IssuedDocument key={documentKind} kind={documentKind} account={account} />
       ) : loading ? (
         <div className={`glass-panel ${styles.state}`} role="status">
           <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />
@@ -115,10 +116,10 @@ function Records({ account }: { account?: string }) {
             Retry
           </button>
         </div>
-      ) : !data.isDemo && ["fees", "library"].includes(activeTab) ? (
+      ) : !data.isDemo && activeTab === "library" ? (
         <div className={styles.state}>
           <div>
-            <strong>{activeTab === "fees" ? "Fee statements" : "Library accounts"} aren’t connected yet</strong>
+            <strong>Library accounts aren’t connected yet</strong>
             <p>Use your university portal for this service. No transactions can be made here.</p>
           </div>
         </div>
