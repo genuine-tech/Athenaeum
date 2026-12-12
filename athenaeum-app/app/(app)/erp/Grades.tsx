@@ -2,13 +2,14 @@ import { ChartNoAxesCombined, GraduationCap } from "lucide-react";
 import styles from "./grades.module.css";
 
 type CourseResult = {
+  id?: string;
   code: string;
   subject: string;
-  internal: number;
-  endTerm: number;
-  total: number;
+  internal: number | "—";
+  endTerm: number | "—";
+  total: number | "—";
   grade: string;
-  credits: number;
+  credits: number | "—";
   status: string;
 };
 
@@ -115,6 +116,17 @@ function SemesterHistory({ records }: { records: GradeRecords["semesters"] }) {
   );
 }
 
+export function PublishedResults({ sheets }: {
+  sheets: { semester: number; rows: CourseResult[] }[];
+}) {
+  return (
+    <div className={styles.grades}>
+      {sheets.length ? sheets.map(sheet => <Marksheet key={sheet.semester} {...sheet} />)
+        : <p className={styles.empty}>No results have been published for your account yet.</p>}
+    </div>
+  );
+}
+
 function Marksheet({
   rows,
   semester,
@@ -123,9 +135,9 @@ function Marksheet({
   semester: number | null;
 }) {
   return (
-    <section className={styles.panel} aria-labelledby="marksheet-heading">
+    <section className={styles.panel} aria-labelledby={`marksheet-${semester}`}>
       <header className={styles.panelHeader}>
-        <h3 id="marksheet-heading">
+        <h3 id={`marksheet-${semester}`}>
           {semester === null
             ? "Current marksheet"
             : `Semester ${semester} marksheet`}
@@ -143,7 +155,7 @@ function Marksheet({
       ) : (
         <table
           className={styles.marksheet}
-          aria-labelledby="marksheet-heading"
+          aria-labelledby={`marksheet-${semester}`}
           role="table"
         >
           <thead role="rowgroup">
@@ -181,7 +193,7 @@ function Marksheet({
           </thead>
           <tbody role="rowgroup">
             {rows.map((row) => (
-              <tr key={row.code} role="row">
+              <tr key={row.id ?? row.code} role="row">
                 <th scope="row" className={styles.course} role="rowheader">
                   <span>{row.code}</span>
                   <strong>{row.subject}</strong>
