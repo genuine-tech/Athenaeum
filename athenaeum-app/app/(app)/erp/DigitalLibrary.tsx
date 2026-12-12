@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useRef, useState } from "react";
 import {
   Bookmark,
@@ -328,7 +329,8 @@ export default function DigitalLibrary({
   return (
     <div className={styles.library}>
       <p className={styles.demo}>
-        This library uses sample records. Holds and renewals are simulated.
+        This library uses sample records. Holds and renewals are simulated.{" "}
+        <Link className="underline underline-offset-4" href="/auth?next=library">Sign in to open your library</Link>
       </p>
       {records.stats && (
         <dl className={styles.metrics}>
