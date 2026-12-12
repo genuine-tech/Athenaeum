@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   ChartColumn,
 } from "lucide-react";
+import { hasStaffAccess } from "@/lib/campus-access";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { profileSignInHref } from "@/lib/auth-navigation";
@@ -40,14 +41,14 @@ export default function TopNavbar() {
   return <Navigation key={path} path={path} />;
 }
 function Navigation({ path }: { path: string }) {
-  const { user, profile, signOut, switchRole } = useAuth();
+  const { user, signOut } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const faculty = profile?.role === "faculty";
+  const faculty = hasStaffAccess(user);
   useEffect(() => {
     if (!open) return;
     function outside(e: PointerEvent) {
@@ -120,7 +121,7 @@ function Navigation({ path }: { path: string }) {
           {[
             ...primary,
             ...campus,
-            { href: "/moderation", name: "Moderation", icon: ShieldCheck },
+            ...(faculty ? [{ href: "/moderation", name: "Moderation", icon: ShieldCheck }] : []),
             { href: "/analytics", name: "Analytics", icon: ChartColumn },
           ].map(({ href, name, icon: Icon }) => (
             <Link
@@ -133,21 +134,6 @@ function Navigation({ path }: { path: string }) {
               {name}
             </Link>
           ))}
-          {user && (
-            <button
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await switchRole(faculty ? "student" : "faculty");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Switch to {faculty ? "student" : "faculty"} view
-            </button>
-          )}
           {user && (
             <button
               disabled={busy}
