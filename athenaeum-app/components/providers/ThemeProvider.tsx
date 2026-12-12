@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 
 interface ThemeContextType {
   isDark: boolean;
@@ -12,42 +12,43 @@ const ThemeContext = createContext<ThemeContextType>({
   toggleTheme: () => {},
 });
 
+const key = 'athenaeum-theme';
+function readDarkTheme() {
+  try {
+    return localStorage.getItem(key) !== 'light';
+  } catch {
+    return true;
+  }
+}
+
+function subscribeTheme(change: () => void) {
+  window.addEventListener('storage', change);
+  window.addEventListener('athenaeum-theme', change);
+  return () => {
+    window.removeEventListener('storage', change);
+    window.removeEventListener('athenaeum-theme', change);
+  };
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [isDark, setIsDark] = useState(true);
-  const [mounted, setMounted] = useState(false);
-
+  const saved = useSyncExternalStore(subscribeTheme, readDarkTheme, () => true);
+  const [temporary, setTemporary] = useState<boolean | null>(null);
+  const isDark = temporary ?? saved;
   useEffect(() => {
-    const saved = localStorage.getItem('athenaeum-theme');
-    const prefersDark = saved ? saved === 'dark' : true;
-    setIsDark(prefersDark);
-    setMounted(true);
-  }, []);
-
-  const applyTheme = useCallback((dark: boolean) => {
     const root = document.documentElement;
-    if (dark) {
-      root.setAttribute('data-theme', 'dark');
-      root.classList.add('dark');
-    } else {
-      root.setAttribute('data-theme', 'light');
-      root.classList.remove('dark');
-    }
-  }, []);
-
-  useEffect(() => {
-    if (mounted) {
-      applyTheme(isDark);
-    }
-  }, [isDark, mounted, applyTheme]);
+    root.dataset.theme = isDark ? 'dark' : 'light';
+    root.classList.toggle('dark', isDark);
+  }, [isDark]);
 
   const toggleTheme = useCallback(() => {
-    setIsDark((prev) => {
-      const next = !prev;
-      localStorage.setItem('athenaeum-theme', next ? 'dark' : 'light');
-      return next;
-    });
-  }, []);
-
+    try {
+      localStorage.setItem(key, isDark ? 'light' : 'dark');
+      setTemporary(null);
+      window.dispatchEvent(new Event('athenaeum-theme'));
+    } catch {
+      setTemporary(!isDark);
+    }
+  }, [isDark]);
 
   return (
     <ThemeContext.Provider value={{ isDark, toggleTheme }}>
