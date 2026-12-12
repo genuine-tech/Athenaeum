@@ -74,11 +74,13 @@ function CampusHeader({ isDemo }: { isDemo: boolean }) {
 }
 
 function CampusNavigation({
+  isDemo,
   active,
   noticeCount,
 }: {
   active: Section;
   noticeCount?: number;
+  isDemo: boolean;
 }) {
   return (
     <nav aria-label="Campus Hub sections" className={styles.navigation}>
@@ -102,7 +104,7 @@ function CampusNavigation({
                 aria-current={active === section ? "location" : undefined}
               >
                 <Icon aria-hidden="true" />
-                <span>{label}</span>
+                <span>{!isDemo && section === "grades" ? "Course results" : label}</span>
                 {section === "notices" && noticeCount !== undefined && (
                   <span className={styles.count} aria-hidden="true">
                     {noticeCount}
@@ -134,13 +136,13 @@ export function CampusWorkspace({
     <div className={styles.page}>
       <CampusHeader isDemo={isDemo} />
       <div className={styles.layout}>
-        <CampusNavigation active={active} noticeCount={noticeCount} />
+        <CampusNavigation isDemo={isDemo} active={active} noticeCount={noticeCount} />
         <section
           aria-labelledby="campus-section-heading"
           className={styles.content}
         >
           <h2 id="campus-section-heading" ref={headingRef} tabIndex={-1}>
-            {sections[active].label}
+            {!isDemo && active === "grades" ? "Course results" : sections[active].label}
           </h2>
           {children}
         </section>

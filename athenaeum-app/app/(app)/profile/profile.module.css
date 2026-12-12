@@ -467,6 +467,12 @@
   border-top: 1px solid var(--line);
 }
 
+.account > .metrics,
+.account > [role="status"],
+.account > div:has([role="status"]) {
+  margin-top: 16px;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

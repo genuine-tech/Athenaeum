@@ -15,6 +15,7 @@ import {
 import { useAuth, type Profile } from "@/components/providers/AuthProvider";
 import { profileSignInHref } from "@/lib/auth-navigation";
 import { downloadText } from "@/lib/download-text";
+import { AcademicActivity } from "./AcademicActivity";
 import { ProfileEditor } from "./ProfileEditor";
 import { ProfileRecovery } from "./ProfileRecovery";
 import { ProfileSession } from "./ProfileSession";
@@ -205,34 +206,38 @@ export default function ProfilePage() {
           <ArrowUpRight aria-hidden="true" />
         </Link>
         <Link href="/erp#grades">
-          <GraduationCap aria-hidden="true" /> Grades &amp; CGPA{" "}
+          <GraduationCap aria-hidden="true" /> {user ? "Course results" : "Grades & CGPA"}{" "}
           <ArrowUpRight aria-hidden="true" />
         </Link>
       </nav>
 
-      <details className={styles.sample}>
-        <summary>
-          Sample campus records <ChevronDown aria-hidden="true" />
-        </summary>
-        <div className={styles.sampleBody}>
-          <p>Example academic figures and a sample ID card.</p>
-          <dl className={styles.metrics}>
-            {sampleMetrics.map(({ label, value }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <button
-            className={styles.secondary}
-            type="button"
-            onClick={downloadSampleId}
-          >
-            <Download aria-hidden="true" /> Download sample ID
-          </button>
-        </div>
-      </details>
+      {user ? (
+        <AcademicActivity key={user.id} account={user.id} />
+      ) : (
+        <details className={styles.sample}>
+          <summary>
+            Sample campus records <ChevronDown aria-hidden="true" />
+          </summary>
+          <div className={styles.sampleBody}>
+            <p>Example academic figures and a sample ID card.</p>
+            <dl className={styles.metrics}>
+              {sampleMetrics.map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <button
+              className={styles.secondary}
+              type="button"
+              onClick={downloadSampleId}
+            >
+              <Download aria-hidden="true" /> Download sample ID
+            </button>
+          </div>
+        </details>
+      )}
     </div>
   );
 }
