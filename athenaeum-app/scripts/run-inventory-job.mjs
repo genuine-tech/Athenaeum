@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import { auditCatalog } from "./inventory-audit.mjs";
-import { createCycle } from "./inventory-cycle.mjs";
 import { checkSchedule, jobOptions } from "./inventory-job.mjs";
 import { receipt, publish } from "./inventory-receipt.mjs";
 
@@ -15,6 +14,8 @@ async function run() {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     if (options.mode === "audit") return await auditCatalog(db);
+    // The read-only audit and installer do not need the CSV parser or import engine.
+    const { createCycle } = await import("./inventory-cycle.mjs");
     const stop = new AbortController();
     process.once("SIGTERM", () => stop.abort());
     process.once("SIGINT", () => stop.abort());
