@@ -1,5 +1,6 @@
 'use client';
 
+import { campusRole } from '@/lib/campus-access';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
@@ -32,7 +33,6 @@ interface AuthContextType {
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null; needsConfirmation?: boolean }>;
   signOut: () => Promise<SignOutResult>;
   signOutCurrentDevice: () => Promise<SignOutResult>;
-  switchRole: (newRole: 'student' | 'faculty') => Promise<void>;
   updateProfile: (changes: ProfileEdits) => Promise<{ error: string | null }>;
   retryProfile: () => void;
 }
@@ -46,7 +46,6 @@ const AuthContext = createContext<AuthContextType>({
   signUp: async () => ({ error: null }),
   signOut: async () => ({ error: 'Sign-out is unavailable.', signedOut: false }),
   signOutCurrentDevice: async () => ({ error: 'Sign-out is unavailable.', signedOut: false }),
-  switchRole: async () => {},
   updateProfile: async () => ({ error: 'Sign in to update your profile.' }),
   retryProfile: () => {},
 });
@@ -167,24 +166,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const switchRole = async (newRole: 'student' | 'faculty') => {
-    if (!user) return;
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session || session.user.id !== user.id) return;
-      const response = await fetch('/api/auth/sync-profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-        body: JSON.stringify({ role: newRole }),
-      });
-      if (!response.ok) throw Error('Profile update failed');
-      const { profile } = await response.json();
-      if (activeUserId.current === user.id) setProfile(profile);
-    } catch (err) {
-      console.error('Failed to switch role:', err);
-    }
-  };
-
   const updateProfile = async (changes: ProfileEdits) => {
     if (!user) return { error: 'Sign in to update your profile.' };
 
@@ -209,7 +190,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={{
-      user, profile, profileState, signIn, signUp, switchRole, updateProfile, retryProfile,
+      user, profileState, signIn, signUp, updateProfile, retryProfile,
+      profile: profile && profile.id === user?.id ? { ...profile, role: campusRole(user) } : null,
       loading: profileState === 'checking' || profileState === 'loading',
       signOut: () => endSession('global'),
       signOutCurrentDevice: () => endSession('local'),
