@@ -57,7 +57,9 @@ function RecordStatus({ status }: { status: string }) {
 export default function AttendanceHistory({
   records,
   courses,
+  isDemo,
 }: {
+  isDemo: boolean;
   records: AttendanceLog[];
   courses: CourseRecord[];
 }) {
@@ -129,7 +131,7 @@ export default function AttendanceHistory({
     >
       <header className={styles.header}>
         <h2 id="attendance-history-heading">Attendance history</h2>
-        <p>Sample class records</p>
+        <p>{isDemo ? "Sample class records" : "Your class records"}</p>
         {records.length > 0 && (
           <div
             className={styles.filters}

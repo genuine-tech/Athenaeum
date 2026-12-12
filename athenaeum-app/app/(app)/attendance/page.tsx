@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { hasStaffAccess } from "@/lib/campus-access";
+import { campusRequest } from "@/lib/campus-request";
 import { useAuth } from "@/components/providers/AuthProvider";
 import AttendanceOverview from "./AttendanceOverview";
 import AttendancePlanner from "./AttendancePlanner";
@@ -13,6 +14,8 @@ import type { CourseRecord } from "./attendance-math";
 import styles from "./attendance.module.css";
 
 interface AttendanceData {
+  isDemo: boolean;
+  courses?: CourseRecord[];
   totalAttended: number;
   totalConducted: number;
   subjects: CourseRecord[];
@@ -21,6 +24,12 @@ interface AttendanceData {
 }
 
 export default function AttendancePage() {
+  const { user, loading } = useAuth();
+  if (loading) return <p role="status">Loading attendance records…</p>;
+  return <AttendanceWorkspace key={user?.id ?? "guest"} />;
+}
+
+function AttendanceWorkspace() {
   const { user } = useAuth();
   const canMarkAttendance = hasStaffAccess(user);
   const [data, setData] = useState<AttendanceData | null>(null);
@@ -35,14 +44,14 @@ export default function AttendancePage() {
 
     async function loadAttendance() {
       try {
-        const response = await fetch("/api/attendance", {
+        const response = await campusRequest("/api/attendance", user?.id, {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Attendance request failed");
 
         const records: AttendanceData = await response.json();
         if (
-          !Array.isArray(records?.subjects) ||
+          records?.isDemo !== !user?.id || !Array.isArray(records.subjects) ||
           !Array.isArray(records.recentLogs) ||
           !Array.isArray(records.enrolledStudents)
         ) {
@@ -60,7 +69,7 @@ export default function AttendancePage() {
 
     void loadAttendance();
     return () => controller.abort();
-  }, [loadAttempt]);
+  }, [loadAttempt, user?.id]);
 
   return (
     <div className={styles.page}>
@@ -70,7 +79,7 @@ export default function AttendancePage() {
             Class <em>attendance</em>
           </h1>
           {!viewingFaculty && (
-            <p>Track overall and course attendance using sample records.</p>
+            <p>{user ? "Late arrivals count as attended. Excused classes don’t affect your percentage." : "Track overall and course attendance using sample records."}</p>
           )}
         </div>
         {!viewingFaculty && data && (
@@ -140,6 +149,7 @@ export default function AttendancePage() {
           <AttendancePlanner courses={data.subjects} />
 
           <AttendanceHistory
+            isDemo={data.isDemo}
             records={data.recentLogs}
             courses={data.subjects}
           />
@@ -148,7 +158,7 @@ export default function AttendancePage() {
       {data && canMarkAttendance && user && (
         <FacultyRollCall
           key={user.id}
-          courses={data.subjects}
+          courses={data.courses ?? []}
           students={data.enrolledStudents}
           hidden={!viewingFaculty}
         />
