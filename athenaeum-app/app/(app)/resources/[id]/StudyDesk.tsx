@@ -179,8 +179,20 @@ function Deck({ cards }: { cards: Card[] }) {
   const [index, set] = useState(0);
   const [back, flip] = useState(false);
   const card = useRef<HTMLButtonElement>(null);
+  const [marked, setMarked] = useState<number[]>([]);
+  const [review, setReview] = useState<number[] | null>(null);
+  const current = review?.[index] ?? index;
+  const total = review?.length ?? cards.length;
+  const markedForReview = marked.includes(current);
+  function startRound(indices: number[] | null) {
+    setReview(indices);
+    set(0);
+    flip(false);
+    card.current?.focus();
+  }
   function move(delta: number) {
-    set((i) => Math.max(0, Math.min(cards.length - 1, i + delta)));
+    if (index + delta < 0 || index + delta >= total) return;
+    set(index + delta);
     flip(false);
   }
   return (
@@ -193,7 +205,14 @@ function Deck({ cards }: { cards: Card[] }) {
         }
       }}
     >
-      <h2>Flashcards</h2>
+      <div className={s.pager}>
+        <h2>{review ? "Review cards" : "Flashcards"}</h2>
+        <button onClick={() => setMarked(prev => markedForReview
+          ? prev.filter(i => i !== current) : [...prev, current])}
+          aria-pressed={markedForReview} aria-label="Mark for review">
+          {markedForReview ? "Marked" : "Mark for review"}
+        </button>
+      </div>
       <button
         ref={card}
         className={s.card}
@@ -201,10 +220,10 @@ function Deck({ cards }: { cards: Card[] }) {
         aria-pressed={back}
       >
         <small>
-          {back ? "Answer" : "Question"} · {index + 1} of {cards.length}
+          {back ? "Answer" : "Question"} · {index + 1} of {total}
         </small>
         <span aria-live="polite">
-          {back ? cards[index].back : cards[index].front}
+          {back ? cards[current].back : cards[current].front}
         </span>
         <small>
           <RotateCw />
@@ -216,10 +235,18 @@ function Deck({ cards }: { cards: Card[] }) {
           <ArrowLeft />
           Previous
         </button>
-        <button disabled={index === cards.length - 1} onClick={() => move(1)}>
-          Next
-          <ArrowRight />
-        </button>
+        {index < total - 1 ? (
+          <button onClick={() => move(1)}>Next <ArrowRight /></button>
+        ) : (
+          <button onClick={() => startRound(review)}>Start over <RotateCw /></button>
+        )}
+      </div>
+      <div className={s.reviewActions}>
+        {review ? (
+          <button onClick={() => startRound(null)}>All cards ({cards.length})</button>
+        ) : marked.length > 0 && (
+          <button onClick={() => startRound([...marked])}>Review marked ({marked.length})</button>
+        )}
       </div>
     </div>
   );
