@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private worker state, lock, pending delivery and temporary replacements
+*.inventory.json
+*.inventory.json.*
