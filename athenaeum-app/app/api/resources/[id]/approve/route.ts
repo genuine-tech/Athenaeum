@@ -17,66 +17,37 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const decision = body?.decision;
     const userId = user.id;
-    const reason = body?.reason;
 
     if (!decision || !['approve', 'reject', 'archive'].includes(decision)) {
       return NextResponse.json({ error: 'Decision must be approve, reject, or archive' }, { status: 400 });
     }
 
-    if (!hasStaffAccess(user)) {
-      // Check if archiving own resource
-      if (decision === 'archive') {
-        const { data: resource } = await supabase
-          .from('resources')
-          .select('uploader_id')
-          .eq('id', id)
-          .single();
-        
-        if (!resource || resource.uploader_id !== userId) {
-          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-        }
-      } else {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-      }
+    const staff = hasStaffAccess(user);
+    if (!staff && decision !== 'archive') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    let newStatus: string;
-    switch (decision) {
-      case 'approve':
-        newStatus = 'ready';
-        break;
-      case 'reject':
-        newStatus = 'flagged';
-        break;
-      case 'archive':
-        newStatus = 'archived';
-        break;
-      default:
-        newStatus = 'ready';
-    }
-
-    const updateData: Record<string, unknown> = {
-      status: newStatus,
-      approved_by: userId,
-      approved_at: new Date().toISOString(),
-    };
-
-    if (reason) {
-      // Store archive reason in ai_summary field (reuse, no schema change needed)
-      updateData.ai_summary = `[Archived: ${reason}] ${(await supabase.from('resources').select('ai_summary').eq('id', id).single()).data?.ai_summary || ''}`;
-    }
-
-    const { error } = await supabase
-      .from('resources')
-      .update(updateData)
-      .eq('id', id);
+    const newStatus = decision === 'approve' ? 'ready' : decision === 'reject' ? 'flagged' : 'archived';
+    // Check the state and ownership in the write itself so only one reviewer wins.
+    let update = supabase.from('resources')
+      .update({
+        status: newStatus,
+        ...(decision === 'approve' ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
+      })
+      .eq('id', id)
+      .in('status', decision === 'archive' ? ['ready'] : ['pending_approval', 'needs_review']);
+    if (!staff) update = update.eq('uploader_id', userId);
+    const { data, error } = await update.select('id').maybeSingle();
 
     if (error) {
       console.error('Approve error:', error);
       return NextResponse.json({ error: 'Failed to update resource' }, { status: 500 });
     }
 
-    return NextResponse.json({ status: newStatus, message: `Resource ${decision}d successfully` });
+    if (!data) {
+      return NextResponse.json({ error: 'This action is no longer available. Refresh the resource.' }, { status: 409 });
+    }
+    return NextResponse.json({ status: newStatus });
   } catch (error) {
     console.error('Approve error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
