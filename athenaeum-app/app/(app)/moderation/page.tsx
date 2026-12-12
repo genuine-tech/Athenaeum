@@ -88,12 +88,13 @@ export default function ModerationPage() {
     if (!user) return;
     setActionLoading(id);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || session.user.id !== user.id) throw Error();
       const res = await fetch(`/api/resources/${id}/approve`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
         body: JSON.stringify({
           decision,
-          reviewer_id: user.id,
         }),
       });
 

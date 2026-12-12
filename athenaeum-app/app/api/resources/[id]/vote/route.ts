@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
 // F-08: Upvote/Downvote
 export async function POST(
@@ -10,7 +10,9 @@ export async function POST(
   const supabase = createServiceClient();
 
   try {
-    const { vote, user_id } = await request.json();
+    const user = await requestUser(request, supabase);
+    if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+    const vote = (await request.json().catch(() => null))?.vote;
 
     if (!vote || !['up', 'down'].includes(vote)) {
       return NextResponse.json({ error: 'Invalid vote. Must be "up" or "down"' }, { status: 400 });
@@ -20,7 +22,7 @@ export async function POST(
     const { error: voteError } = await supabase
       .from('resource_feedback')
       .upsert(
-        { resource_id: id, user_id, vote },
+        { resource_id: id, user_id: user.id, vote },
         { onConflict: 'resource_id,user_id' }
       );
 
@@ -30,23 +32,25 @@ export async function POST(
     }
 
     // Recompute counts
-    const { count: upCount } = await supabase
+    const { count: upCount, error: upError } = await supabase
       .from('resource_feedback')
       .select('*', { count: 'exact', head: true })
       .eq('resource_id', id)
       .eq('vote', 'up');
 
-    const { count: downCount } = await supabase
+    const { count: downCount, error: downError } = await supabase
       .from('resource_feedback')
       .select('*', { count: 'exact', head: true })
       .eq('resource_id', id)
       .eq('vote', 'down');
 
-    await supabase
+    if (upError || downError) throw upError || downError;
+    const { error: updateError } = await supabase
       .from('resources')
       .update({ upvotes: upCount || 0, downvotes: downCount || 0 })
       .eq('id', id);
 
+    if (updateError) throw updateError;
     return NextResponse.json({ upvotes: upCount || 0, downvotes: downCount || 0 });
   } catch (error) {
     console.error('Vote error:', error);

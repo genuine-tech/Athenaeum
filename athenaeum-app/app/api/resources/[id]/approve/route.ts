@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
 // F-14: Faculty Moderation & Archive
 // POST — approve/reject/archive a resource
@@ -11,9 +11,11 @@ export async function POST(
   const supabase = createServiceClient();
 
   try {
-    const body = await request.json();
+    const user = await requestUser(request, supabase);
+    if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+    const body = await request.json().catch(() => ({}));
     const decision = body.decision;
-    const userId = body.user_id || body.reviewer_id;
+    const userId = user.id;
     const reason = body.reason;
 
     if (!decision || !['approve', 'reject', 'archive'].includes(decision)) {

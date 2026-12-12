@@ -134,26 +134,16 @@ function Reader({ id }: { id: string }) {
     setError("");
     try {
       const voting = action === "up" || action === "down";
-      const response =
-        action === "delete"
-          ? await fetch(base, {
-              method: "DELETE",
-              headers: {
-                Authorization:
-                  "Bearer " +
-                  (await createClient().auth.getSession()).data.session
-                    ?.access_token,
-              },
-            })
-          : await fetch(base + (voting ? "/vote" : "/approve"), {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(
-                voting
-                  ? { vote: action, user_id: userId }
-                  : { decision: action, reviewer_id: userId },
-              ),
-            });
+      const { data: { session } } = await createClient().auth.getSession();
+      if (!session || session.user.id !== userId) throw Error();
+      const authorization = "Bearer " + session.access_token;
+      const response = action === "delete"
+        ? await fetch(base, { method: "DELETE", headers: { authorization } })
+        : await fetch(base + (voting ? "/vote" : "/approve"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", authorization },
+            body: JSON.stringify(voting ? { vote: action } : { decision: action }),
+          });
       if (!response.ok) throw Error();
       if (action === "delete") {
         router.replace(backHref);
