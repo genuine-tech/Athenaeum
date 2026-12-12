@@ -72,3 +72,22 @@ export async function saveCheckpoint(path, value) {
     throw new Error("checkpoint_write_failed");
   }
 }
+
+// Hold the lock across load, RPCs and publication. Never steal a lock based
+// on age alone, because a slow writer may still be in a database transaction.
+export async function withWriter(path, run) {
+  const lock = path + ".lock";
+  const owner = await open(lock, "wx", 0o600).catch(error => {
+    throw new Error(error.code === "EEXIST" ? "checkpoint_busy" : "checkpoint_unavailable");
+  });
+  try {
+    return await run();
+  } finally {
+    try {
+      await owner.close();
+      await unlink(lock);
+    } catch {
+      throw new Error("checkpoint_unlock_failed");
+    }
+  }
+}
