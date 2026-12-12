@@ -13,6 +13,7 @@ import DigitalLibrary, {
 } from "./DigitalLibrary";
 import Fees, { type FeeRecords } from "./Fees";
 import Grades, { PublishedResults, type GradeRecords } from "./Grades";
+import { IssuedTicket } from "./IssuedTicket";
 import HallTicket, { type HallTicketRecord } from "./HallTicket";
 import Notices, { defaultNoticeFilters, type NoticeRecord } from "./Notices";
 import Timetable, {
@@ -90,7 +91,9 @@ function Records({ account }: { account?: string }) {
       noticeCount={data?.notices.length}
       headingRef={sectionHeading}
     >
-      {loading ? (
+      {activeTab === "hall-ticket" && account ? (
+        <IssuedTicket key={account} account={account} />
+      ) : loading ? (
         <div className={`glass-panel ${styles.state}`} role="status">
           <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />
           <strong>Loading campus records</strong>
@@ -112,10 +115,10 @@ function Records({ account }: { account?: string }) {
             Retry
           </button>
         </div>
-      ) : !data.isDemo && ["fees", "library", "hall-ticket"].includes(activeTab) ? (
+      ) : !data.isDemo && ["fees", "library"].includes(activeTab) ? (
         <div className={styles.state}>
           <div>
-            <strong>{activeTab === "fees" ? "Fee statements" : activeTab === "library" ? "Library accounts" : "Exam tickets"} aren’t connected yet</strong>
+            <strong>{activeTab === "fees" ? "Fee statements" : "Library accounts"} aren’t connected yet</strong>
             <p>Use your university portal for this service. No transactions can be made here.</p>
           </div>
         </div>
