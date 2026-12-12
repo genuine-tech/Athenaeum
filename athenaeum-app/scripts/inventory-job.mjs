@@ -1,3 +1,4 @@
+import { feedScope, openDelivery } from "./inventory-checkpoint.mjs";
 import { configuration } from "./inventory-config.mjs";
 
 export function jobOptions(env, args) {
@@ -13,4 +14,11 @@ export function jobOptions(env, args) {
   const options = configuration(env, flags);
   if (options.apply && !options.checkpointPath) throw new Error("checkpoint_required");
   return { mode, ...options };
+}
+
+export async function checkSchedule(options) {
+  if (options.mode !== "apply") return;
+  const delivery = await openDelivery(options.checkpointPath, feedScope(options));
+  if (!delivery.previous) throw new Error("checkpoint_missing");
+  if (delivery.pending) throw new Error("unresolved_delivery");
 }

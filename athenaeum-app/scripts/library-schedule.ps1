@@ -37,6 +37,14 @@ if ($Action -eq 'Remove') {
 
 if ($existing) { throw 'Already installed. Remove the existing schedule before changing it.' }
 $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
+# Validate using the same Node binary, working directory and environment as the task.
+Push-Location -LiteralPath $root
+try {
+    & $node --experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs --check $Mode.ToLowerInvariant()
+    if ($LASTEXITCODE -ne 0) { throw 'Schedule configuration failed validation.' }
+} finally {
+    Pop-Location
+}
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 $arguments = "--experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs $($Mode.ToLowerInvariant())"

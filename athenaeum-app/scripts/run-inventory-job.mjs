@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { auditCatalog } from "./inventory-audit.mjs";
 import { createCycle } from "./inventory-cycle.mjs";
-import { jobOptions } from "./inventory-job.mjs";
+import { checkSchedule, jobOptions } from "./inventory-job.mjs";
 import { receipt, publish } from "./inventory-receipt.mjs";
 
 const started = new Date().toISOString();
@@ -24,7 +24,18 @@ async function run() {
   }
 }
 
-if (args.length !== 1 || !["audit", "preview", "apply"].includes(args[0])) {
+if (args[0] === "--check") {
+  try {
+    const options = jobOptions(process.env, args.slice(1));
+    await checkSchedule(options);
+    console.log("Schedule configuration ready");
+  } catch (error) {
+    const reason = /^(invalid_[a-z_]+|checkpoint_[a-z_]+|choose_one_source|missing_database|unresolved_delivery)$/.test(error.message)
+      ? error.message : "configuration_error";
+    console.error(reason);
+    process.exitCode = 2;
+  }
+} else if (args.length !== 1 || !["audit", "preview", "apply"].includes(args[0])) {
   console.error("Expected audit, preview or apply");
   process.exitCode = 2;
 } else {
