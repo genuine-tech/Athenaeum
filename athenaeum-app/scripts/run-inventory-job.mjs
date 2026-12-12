@@ -5,7 +5,8 @@ import { checkSchedule, jobOptions } from "./inventory-job.mjs";
 import { receipt, publish } from "./inventory-receipt.mjs";
 
 const started = new Date().toISOString();
-const args = process.argv.slice(2);
+const manual = process.argv[2] === "--manual";
+const args = process.argv.slice(manual ? 3 : 2);
 
 async function run() {
   try {
@@ -43,7 +44,7 @@ if (args[0] === "--check") {
   console.log(JSON.stringify(result));
   if (!result.ok) process.exitCode = 1;
   try {
-    await publish(".inventory-schedule", result);
+    await publish(manual ? ".inventory-schedule/manual" : ".inventory-schedule", result);
   } catch {
     console.error("receipt_unavailable");
     process.exitCode = 2;
