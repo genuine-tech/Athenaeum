@@ -30,12 +30,13 @@ export default function LibraryAccount({ account }: { account: string }) {
     setNotice(null);
     let text = "";
     let confirmed = false;
+    let loaded = false;
     try {
       if (action) {
         try {
           const response = await campusRequest("/api/library", account, {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(action), signal,
+            body: JSON.stringify(action), signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
           });
           const body = await response.json();
           confirmed = response.ok && messages.has(body.result);
@@ -46,10 +47,13 @@ export default function LibraryAccount({ account }: { account: string }) {
       }
       // Read again even after a conflict or lost response. Never infer stock locally.
       if (signal.aborted) return false;
-      const response = await campusRequest("/api/library", account, { signal });
+      const response = await campusRequest("/api/library", account, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+      });
       if (!response.ok) throw new Error();
       const result: LibrarySnapshot = await response.json();
       if (!signal.aborted) setData(result);
+      loaded = true;
     } catch {
       if (!signal.aborted) {
         setData(null);
@@ -59,7 +63,7 @@ export default function LibraryAccount({ account }: { account: string }) {
       if (!signal.aborted) {
         active.current = null;
         setBusy(false);
-        setNotice(text ? { text, error: !confirmed } : null);
+        setNotice(text ? { text, error: !confirmed || !loaded } : null);
         if (action) feedback.current?.focus();
       }
     }
@@ -77,6 +81,19 @@ export default function LibraryAccount({ account }: { account: string }) {
       active.current = null;
     };
   }, [sync]);
+
+  // Reconcile an open shelf when a pickup expires or a due date changes in India.
+  // The server remains authoritative even if this device has a skewed clock.
+  useEffect(() => {
+    if (!data?.items.length) return;
+    const tomorrow = Date.parse(data.today + "T00:00:00+05:30") + 86400000;
+    const deadline = Math.min(tomorrow, ...data.items.map(item =>
+      item.pickup ? Date.parse(item.pickup) : tomorrow));
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) void sync();
+    }, Math.max(30000, deadline - Date.now() + 1000));
+    return () => clearTimeout(timer);
+  }, [data, sync]);
 
   return (
     <div className={s.library}>
