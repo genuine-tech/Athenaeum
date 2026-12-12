@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const section = searchParams.get('section'); // 'timetable', 'grades', 'fees', 'notices', 'hallTicket', 'library', or all
-  const supabase = createServiceClient();
-
+// The campus workspace currently provides sample records.
+export async function GET() {
   try {
     // 1. Weekly Timetable
     const timetable = [
@@ -320,7 +316,7 @@ export async function GET(request: Request) {
       hallTicket,
       library,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('ERP API error:', error);
     return NextResponse.json({ error: 'Failed to fetch ERP data' }, { status: 500 });
   }
@@ -328,13 +324,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { action, bookId, issueId } = body;
+    const action = (await request.json().catch(() => null))?.action;
 
     if (action === 'reserve-book') {
       return NextResponse.json({
         success: true,
-        message: 'Book hold placed successfully! Please collect from Central Issue Counter within 24 hours.',
+        message: 'Sample hold recorded for this session.',
         reservationId: `RES-2026-${Math.floor(1000 + Math.random() * 9000)}`,
         pickupWindow: '24 Hours',
       });
@@ -343,14 +338,14 @@ export async function POST(request: Request) {
     if (action === 'renew-book') {
       return NextResponse.json({
         success: true,
-        message: 'Loan period successfully renewed for 14 additional days.',
+        message: 'Sample loan extended by 14 days.',
         newDueDate: '2026-10-05',
       });
     }
 
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
-  } catch (err: any) {
+  } catch (err) {
     console.error('ERP POST error:', err);
-    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to process this library action.' }, { status: 500 });
   }
 }
