@@ -17,7 +17,33 @@ if ($existing -and ($existing.Description -ne $description -or $existing.Actions
 if ($Action -eq 'Status') {
     if (!$existing) { Write-Output 'Not installed'; return }
     $info = Get-ScheduledTaskInfo -InputObject $existing
+    if ($existing.Actions.Arguments -notmatch ' (audit|preview|apply)$') { throw 'Unrecognized job mode.' }
+    $jobMode = $Matches[1]
+    $interval = [Xml.XmlConvert]::ToTimeSpan($existing.Triggers.Repetition.Interval)
+    $path = Join-Path $root ".inventory-schedule/$jobMode.json"
+    $outcome = 'No matching receipt'
+    if (Test-Path -LiteralPath $path) {
+        try {
+            $receipt = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
+            $delta = ([datetimeoffset]$receipt.started).LocalDateTime - $info.LastRunTime
+            if ($receipt.mode -eq $jobMode -and [math]::Abs($delta.TotalSeconds) -lt 60) {
+                $outcome = $receipt.state
+            }
+        } catch {
+            $outcome = 'Unreadable receipt'
+        }
+    }
+    $health = if ($existing.State -eq 'Disabled') { 'Disabled' }
+        elseif ($existing.State -eq 'Running') { 'Running' }
+        elseif ($info.LastRunTime.Year -lt 2000) { 'Awaiting first run' }
+        elseif ((Get-Date) -gt $info.LastRunTime.Add($interval).AddMinutes(4)) { 'Overdue' }
+        elseif ($info.LastTaskResult -ne 0 -or $outcome -notin 'verified','current','applied','preview') { 'Check job' }
+        else { 'Healthy' }
     [pscustomobject]@{
+        Mode = $jobMode
+        Minutes = $interval.TotalMinutes
+        Health = $health
+        Outcome = $outcome
         Task = $name
         State = $existing.State
         LastRun = $info.LastRunTime
