@@ -159,7 +159,7 @@ Athenaeum implements 16 core platform specifications alongside a full campus ope
 | **Course results** | Published marks, grades and credits by semester. The GPA planner uses guest examples only. | `/erp` |
 | **Institutional Notices** | College-wide urgent circular broadcasting categorized by exams, placements, events, and academic notices. | `/erp` |
 
-Signed-in campus views use Supabase records. Guests can explore sample data. The university fee system, exam ticket service and library circulation system are not connected. Applications are campus records pending review. There is no external recruiter submission or automatic grade eligibility decision.
+Signed-in campus views use Supabase records. Guests can explore sample data. The [private document service](athenaeum-app/docs/campus-documents.md) delivers imported exam tickets and fee statements through Campus Hub. A statement is a snapshot. Live payments, automatic university synchronization and library circulation are not connected. Applications are campus records pending review. There is no external recruiter submission or automatic grade eligibility decision.
 
 Faculty rosters match a subject’s department and semester to the student profile. This assumes a shared cohort. It does not establish official enrollment. Late marks count as attended and excused sessions are excluded. Roll calls use the Asia/Kolkata calendar and reject repeat submissions for a saved slot.
 
