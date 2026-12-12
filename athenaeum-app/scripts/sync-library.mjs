@@ -1,3 +1,4 @@
+import { feedScope, loadCheckpoint, saveCheckpoint, withWriter } from "./inventory-checkpoint.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { configuration } from "./inventory-config.mjs";
 import { readExport, fetchExport } from "./inventory-source.mjs";
@@ -26,15 +27,30 @@ async function main() {
   }
 
   const history = deliveryHistory();
+  const { checkpointPath, initialize } = options;
+  const execute = checkpoint => synchronize({
+    read: () => file ? readExport(file) : fetchExport(url, token),
+    rpc, apply, maxAdd, history, checkpoint,
+  });
+
+  async function guardedCycle() {
+    const scope = feedScope(options);
+    const previous = await loadCheckpoint(checkpointPath, scope);
+    if (initialize && previous) return { state: "checkpoint_exists" };
+    if (!previous && apply && !initialize) return { state: "checkpoint_missing" };
+    const result = await execute({
+      scope, previous, save: value => saveCheckpoint(checkpointPath, value),
+    });
+    return { ...result, baselineCopies: previous?.members.length ?? 0 };
+  }
+
   async function run() {
     try {
-      return await synchronize({
-        read: () => file ? readExport(file) : fetchExport(url, token),
-        rpc, apply, maxAdd, history,
-      });
+      if (!checkpointPath) return await execute();
+      return await (apply ? withWriter(checkpointPath, guardedCycle) : guardedCycle());
     } catch (error) {
       // Never log raw filesystem, network or database errors. They can contain credentials.
-      const safe = /^(feed_http_\d{3}|invalid_feed_url|unexpected_feed_format|empty_source|source_too_large|expected_csv_path|expected_regular_file|source_changed|invalid_encoding|invalid_plan|database_unavailable|unconfirmed_write|stopped)$/;
+      const safe = /^(checkpoint_(busy|unavailable|invalid|mismatch|write_failed|unlock_failed)|feed_http_\d{3}|invalid_feed_url|unexpected_feed_format|empty_source|source_too_large|expected_csv_path|expected_regular_file|source_changed|invalid_encoding|invalid_plan|database_unavailable|unconfirmed_write|stopped)$/;
       return { state: "failed", reason: safe.test(error.message) ? error.message : "source_unavailable" };
     }
   }
@@ -43,7 +59,7 @@ async function main() {
 }
 
 main().catch(error => {
-  const reason = /^(invalid_arguments|missing_database|invalid_admin|choose_one_source|invalid_feed_token|invalid_interval|invalid_limit)$/.test(error.message)
+  const reason = /^(invalid_checkpoint|invalid_initialization|invalid_arguments|missing_database|invalid_admin|choose_one_source|invalid_feed_token|invalid_interval|invalid_limit)$/.test(error.message)
     ? error.message : "worker_error";
   report({ state: "failed", reason });
   process.exitCode = 1;
