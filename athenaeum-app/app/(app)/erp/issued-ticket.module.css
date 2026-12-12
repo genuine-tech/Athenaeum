@@ -93,8 +93,15 @@
   .spin { animation: spin 1s linear infinite; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-@container (max-width: 420px) {
-  .stub button { width: 100%; }
+@container (max-width: 464px) {
+  .body { position: relative; padding-block: 16px; }
+  .seal { position: absolute; top: 14px; right: var(--pad); width: 36px; outline: none; }
+  .seal svg { width: 19px; height: 19px; }
+  .private { min-height: 30px; padding-right: 44px; }
+  .body h3 { margin-block: 6px; }
+  .meta { margin-top: 14px; gap: 10px 18px; }
+  .stub { padding-block: 13px; gap: 8px; }
+  .stub button { flex: auto; padding-inline: 10px; font-size: 13px; }
 }
 @container (min-width: 465px) {
   .body { grid-template-columns: 64px 1fr; }
