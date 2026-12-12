@@ -13,6 +13,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
+import { readAid, type Question, type Card, type Aid, type Kind } from "@/lib/study-aid";
 import type { Resource } from "../../browse/resource";
 import { FilePreview } from "../../browse/ResourcePresentation";
 import s from "./detail.module.css";
@@ -75,18 +76,6 @@ export function CopyButton({
     </>
   );
 }
-type Question = {
-  question: string;
-  options: string[];
-  correct: string;
-  explanation?: string;
-};
-type Card = { front: string; back: string };
-type Aid =
-  | { kind: "summary"; text: string }
-  | { kind: "quiz"; questions: Question[] }
-  | { kind: "flashcards"; cards: Card[] };
-type Kind = Aid["kind"];
 const sections = [
   ["overview", "Overview", BookOpen],
   ["file", "Document", FileText],
@@ -95,48 +84,6 @@ const sections = [
   ["flashcards", "Flashcards", Layers],
 ] as const;
 type Section = (typeof sections)[number][0];
-function parse(kind: Kind, value: unknown): Aid {
-  if (typeof value === "string" && value.trim().startsWith("{")) {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      /* Plain summaries may contain braces. */
-    }
-  }
-  const obj =
-    value && typeof value === "object"
-      ? (value as Record<string, unknown>)
-      : {};
-  const text = typeof value === "string" ? value : obj.summary;
-  if (kind === "summary" && typeof text === "string" && text.trim())
-    return { kind, text };
-  if (
-    kind === "quiz" &&
-    Array.isArray(obj.questions) &&
-    obj.questions.length &&
-    obj.questions.every(
-      (q) =>
-        typeof q?.question === "string" &&
-        Array.isArray(q.options) &&
-        q.options.length > 1 &&
-        q.options.every((o: unknown) => typeof o === "string") &&
-        typeof q.correct === "string" &&
-        (!q.explanation || typeof q.explanation === "string"),
-    )
-  )
-    return { kind, questions: obj.questions };
-  if (
-    kind === "flashcards" &&
-    Array.isArray(obj.cards) &&
-    obj.cards.length &&
-    obj.cards.every(
-      (c) => typeof c?.front === "string" && typeof c?.back === "string",
-    )
-  )
-    return { kind, cards: obj.cards };
-  throw Error("Incomplete study material");
-}
-
 function Prose({ text }: { text: string }) {
   return (
     <div className={s.prose}>
@@ -159,7 +106,7 @@ function Quiz({ questions }: { questions: Question[] }) {
   const [answers, set] = useState<Record<number, string>>({});
   const [graded, grade] = useState(false);
   const score = questions.filter(
-    (q, i) => answers[i] === q.correct.trim().toUpperCase()[0],
+    (q, i) => answers[i] === q.correct,
   ).length;
   const answered = Object.keys(answers).length;
   const top = useRef<HTMLHeadingElement>(null);
@@ -185,7 +132,7 @@ function Quiz({ questions }: { questions: Question[] }) {
           </legend>
           {q.options.map((option, j) => {
             const letter = String.fromCharCode(65 + j);
-            const correct = letter === q.correct.trim().toUpperCase()[0];
+            const correct = letter === q.correct;
             return (
               <label key={j} data-correct={graded && correct}>
                 <input
@@ -194,7 +141,7 @@ function Quiz({ questions }: { questions: Question[] }) {
                   checked={answers[i] === letter}
                   onChange={() => set((prev) => ({ ...prev, [i]: letter }))}
                 />
-                {option}
+                <span>{letter}. {option}</span>
                 {graded && correct && <strong>Correct</strong>}
               </label>
             );
@@ -288,7 +235,8 @@ export function StudyDesk({ resource: r, initialDocument }: {
       );
       if (!res.ok) throw Error();
       const { aid } = await res.json();
-      const parsed = parse(kind, aid?.content ?? aid);
+      const parsed = readAid(kind, aid?.content ?? aid);
+      if (!parsed) throw Error();
       setAids((prev) => ({ ...prev, [kind]: parsed }));
     } catch {
       setAids((prev) => ({ ...prev, [kind]: "error" }));
