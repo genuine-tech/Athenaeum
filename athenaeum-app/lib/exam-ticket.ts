@@ -25,3 +25,23 @@ export function checkTicketPdf(bytes: Uint8Array) {
   return decoder.decode(bytes.subarray(0, 5)) === "%PDF-" &&
     decoder.decode(bytes.subarray(-1024)).trimEnd().endsWith("%%EOF");
 }
+
+export type TicketStatus =
+  | { state: "empty" | "expired" }
+  | { state: "ready"; bytes: number; expiry: string; revision: string };
+
+export function ticketStatus(file: {
+  size?: number;
+  contentType?: string;
+  metadata?: Record<string, unknown>;
+}, today = campusDate()): TicketStatus {
+  const { expiry, revision, digest } = file.metadata ?? {};
+  if (!validTicketDate(expiry) || typeof revision !== "string" || !/^[a-f0-9-]{36}$/.test(revision) ||
+      typeof digest !== "string" || !/^[a-f0-9]{64}$/.test(digest) ||
+      file.contentType !== "application/pdf" || !file.size ||
+      !Number.isSafeInteger(file.size) || file.size < 1 || file.size > ticketLimit) {
+    throw Error("Incomplete exam ticket record.");
+  }
+  if (expiry < today) return { state: "expired" };
+  return { state: "ready", bytes: file.size, expiry, revision };
+}
