@@ -46,8 +46,8 @@ Use clear headings, bullet points, and highlight key concepts.
 Keep it under 500 words. Format as JSON: {"summary": "...markdown formatted summary..."}`,
     
     quiz: `Generate a quiz of 5-8 multiple-choice questions based on the following academic content.
-Each question should test understanding, not just recall.
-Format as JSON: {"questions": [{"question": "...", "options": ["A) ...", "B) ...", "C) ...", "D) ..."], "correct": "A", "explanation": "..."}]}`,
+Give each question four distinct options in order. Omit letter prefixes from the options and return the correct letter separately. Explain the answer using the source.
+Format as JSON: {"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "correct": "A", "explanation": "..."}]}`,
     
     flashcards: `Generate 8-12 flashcards based on the following academic content.
 Each flashcard should have a front (question/term) and back (answer/definition).
