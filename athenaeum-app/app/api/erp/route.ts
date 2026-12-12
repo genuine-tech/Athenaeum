@@ -380,7 +380,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const action = (await request.json().catch(() => null))?.action;
+    const payload = await request.json().catch(() => null);
+    if (request.headers.has('authorization') || payload?.demo !== true) {
+      return NextResponse.json({ error: 'Sample requests only. Use the signed-in library for real loans.' }, { status: 400 });
+    }
+    const { action } = payload;
 
     if (action === 'reserve-book') {
       return NextResponse.json({

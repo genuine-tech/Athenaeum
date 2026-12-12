@@ -84,7 +84,7 @@ export function useLibrarySession() {
       const response = await fetch("/api/erp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, demo: true }),
       });
       const reply: {
         success?: unknown;
