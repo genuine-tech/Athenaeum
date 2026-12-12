@@ -1,0 +1,40 @@
+import { createClient } from "@supabase/supabase-js";
+import { auditCatalog } from "./inventory-audit.mjs";
+import { createCycle } from "./inventory-cycle.mjs";
+import { jobOptions } from "./inventory-job.mjs";
+import { receipt, publish } from "./inventory-receipt.mjs";
+
+const started = new Date().toISOString();
+const args = process.argv.slice(2);
+
+async function run() {
+  try {
+    const options = jobOptions(process.env, args);
+    const db = createClient(options.database, options.key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    if (options.mode === "audit") return await auditCatalog(db);
+    const stop = new AbortController();
+    process.once("SIGTERM", () => stop.abort());
+    process.once("SIGINT", () => stop.abort());
+    return await createCycle(db, options, stop.signal)();
+  } catch (error) {
+    const known = /^(invalid_catalog|database_unavailable|missing_database|checkpoint_required|invalid_admin|choose_one_source|invalid_feed_token|invalid_interval|invalid_limit|invalid_checkpoint)$/;
+    return { state: "failed", reason: known.test(error.message) ? error.message : "job_error" };
+  }
+}
+
+if (args.length !== 1 || !["audit", "preview", "apply"].includes(args[0])) {
+  console.error("Expected audit, preview or apply");
+  process.exitCode = 2;
+} else {
+  const result = receipt(args[0], await run(), started);
+  console.log(JSON.stringify(result));
+  if (!result.ok) process.exitCode = 1;
+  try {
+    await publish(".inventory-schedule", result);
+  } catch {
+    console.error("receipt_unavailable");
+    process.exitCode = 2;
+  }
+}
