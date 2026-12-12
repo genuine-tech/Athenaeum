@@ -1,0 +1,61 @@
+import { useEffect, useState } from "react";
+import { CircleCheck, Clock3, RefreshCw, TriangleAlert } from "lucide-react";
+import { campusRequest } from "@/lib/campus-request";
+import { statusSummary, type InventoryStatus } from "@/lib/inventory-status";
+import s from "./status.module.css";
+
+const localTime = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric",
+  hour: "numeric", minute: "2-digit", hour12: true,
+});
+
+export default function InventoryJobStatus({ account }: { account: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState<{
+    attempt: number;
+    latest: InventoryStatus | null;
+    failed: boolean;
+  }>();
+  const pending = attempt !== response?.attempt;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await campusRequest("/api/library/inventory", account, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+        });
+        if (!res.ok) throw new Error();
+        const { latest } = await res.json();
+        if (!controller.signal.aborted) setResponse({ attempt, latest, failed: false });
+      } catch {
+        if (!controller.signal.aborted) setResponse({ attempt, latest: null, failed: true });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [account, attempt]);
+
+  const latest = response?.latest;
+  const summary = latest ? statusSummary(latest) : null;
+  const warning = summary?.warning || response?.failed;
+  const Icon = warning ? TriangleAlert : latest ? CircleCheck : Clock3;
+  return (
+    <section className={s.check} aria-label="Last scheduled check" data-warning={!!warning}>
+      <div className={s.icon}><Icon size={19} aria-hidden="true" /></div>
+      <div role="status" aria-atomic="true" aria-busy={pending}>
+        <div className={s.meta}>
+          <span>Last scheduled check</span>
+          {latest && <time dateTime={latest.finished}>{localTime.format(new Date(latest.finished))} IST</time>}
+        </div>
+        <h4>{summary?.title ?? (response?.failed ? "Couldn’t load the result" :
+          pending ? "Checking for results…" : "No scheduled result on this server")}</h4>
+        {summary && <p>{summary.note}</p>}
+      </div>
+      <button type="button" aria-label="Refresh scheduled result" title="Refresh scheduled result"
+        aria-disabled={pending} onClick={() => { if (!pending) setAttempt(value => value + 1); }}>
+        <RefreshCw size={16} aria-hidden="true" />
+      </button>
+    </section>
+  );
+}
