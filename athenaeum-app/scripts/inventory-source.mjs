@@ -35,3 +35,31 @@ export async function readExport(path) {
     await handle.close();
   }
 }
+
+// The operator configures one trusted origin on the worker. Never forward
+// source credentials to redirects or send database credentials to the feed.
+export async function fetchExport(address, token, request = fetch) {
+  const url = new URL(address);
+  if (url.protocol !== "https:" || url.username || url.password || url.hash)
+    throw new Error("invalid_feed_url");
+  const response = await request(url, {
+    headers: { Accept: "text/csv", ...(token && { Authorization: "Bearer " + token }) },
+    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20000),
+  });
+  if (response.status !== 200 || !response.body) {
+    await response.body?.cancel();
+    throw new Error("feed_http_" + response.status);
+  }
+  if (!/^text\/csv(?:;|$)/i.test(response.headers.get("content-type") || "")) {
+    await response.body.cancel();
+    throw new Error("unexpected_feed_format");
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > maxInventoryBytes) throw new Error("source_too_large");
+    chunks.push(chunk);
+  }
+  return decode(Buffer.concat(chunks, size));
+}
