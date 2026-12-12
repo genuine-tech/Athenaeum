@@ -68,7 +68,6 @@ export default function LibraryInventory({ account, catalog, refresh }: Props) {
       } else if (plan && result.added === inventoryTotals(plan.entries).copies) {
         show({ kind: "receipt", ...inventoryTotals(plan.entries) });
         setDraft(emptyDraft);
-        refresh();
       } else throw new Error();
     } catch {
       if (!controller.signal.aborted) {
@@ -80,6 +79,8 @@ export default function LibraryInventory({ account, catalog, refresh }: Props) {
       if (!controller.signal.aborted) {
         request.current = null;
         setBusy(false);
+        // A lost response or a competing import may have changed the catalogue.
+        if (plan) refresh();
       }
     }
   }

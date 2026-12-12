@@ -25,7 +25,7 @@ export default function LibraryAccount({ account }: { account: string }) {
   const feedback = useRef<HTMLDivElement>(null);
 
   const inventoryRefresh = useRef(false);
-  const sync = useCallback(async function synchronize(action?: LibraryAction) {
+  const sync = useCallback(async function synchronize(action?: LibraryAction, afterImport = false) {
     if (active.current) return false;
     const controller = new AbortController();
     active.current = controller;
@@ -35,6 +35,7 @@ export default function LibraryAccount({ account }: { account: string }) {
     let text = "";
     let confirmed = false;
     let loaded = false;
+    let keepReceipt = afterImport;
     try {
       if (action) {
         try {
@@ -54,14 +55,19 @@ export default function LibraryAccount({ account }: { account: string }) {
       const response = await campusRequest("/api/library", account, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
       });
+      if (response.status === 401 || response.status === 403) keepReceipt = false;
       if (!response.ok) throw new Error();
       const result: LibrarySnapshot = await response.json();
       if (!signal.aborted) setData(result);
       loaded = true;
     } catch {
       if (!signal.aborted) {
-        setData(null);
-        text = [text, "Couldn’t load the library. Check your connection and try again."].filter(Boolean).join(" ");
+        if (keepReceipt) {
+          text = "Stock totals may be out of date. Refresh your shelf to check the catalogue.";
+        } else {
+          setData(null);
+          text = [text, "Couldn’t load the library. Check your connection and try again."].filter(Boolean).join(" ");
+        }
       }
     } finally {
       if (!signal.aborted) {
@@ -72,7 +78,7 @@ export default function LibraryAccount({ account }: { account: string }) {
         // A save can finish while a visibility change is refreshing older data.
         if (inventoryRefresh.current) {
           inventoryRefresh.current = false;
-          void synchronize();
+          void synchronize(undefined, true);
         }
       }
     }
@@ -117,7 +123,7 @@ export default function LibraryAccount({ account }: { account: string }) {
           {data.canImport && (
             <LibraryInventory account={account} catalog={data.catalog} refresh={() => {
               if (active.current) inventoryRefresh.current = true;
-              else void sync();
+              else void sync(undefined, true);
             }} />
           )}
           <LibraryCatalog data={data} busy={busy} perform={sync} />
