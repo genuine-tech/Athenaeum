@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { readUploadBytes } from '@/lib/ai/upload-content';
 import { readOfficeText } from '@/lib/ai/office-text';
+import { readAid } from '@/lib/study-aid';
 import { generateStudyAid } from '@/lib/ai/gemini';
 
 // F-09: AI Study Aid Generation
@@ -39,7 +40,7 @@ export async function POST(
       .limit(1)
       .maybeSingle();
     if (cacheError) throw cacheError;
-    if (cached) return NextResponse.json({ aid: cached });
+    if (cached && readAid(aid_type, cached.content)) return NextResponse.json({ aid: cached });
 
     // Get resource chunks for content
     const { data: chunks, error: chunkError } = await supabase
@@ -75,6 +76,10 @@ export async function POST(
 
     // Generate study aid with Gemini
     const aidContent = await generateStudyAid(aid_type, content, filePart);
+
+    if (!readAid(aid_type, aidContent)) {
+      return NextResponse.json({ error: 'The study material was incomplete. Try again.' }, { status: 502 });
+    }
 
     // Cache the result
     const { data: saved, error: saveError } = await supabase
