@@ -1,24 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { 
-  ShieldCheck, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  AlertTriangle, 
-  Archive, 
-  Search, 
-  ExternalLink, 
-  FileText,
-  Loader2,
-  RefreshCw,
-  User,
-  BookOpen
+import {
+  ShieldCheck, CheckCircle2, XCircle, Clock, AlertTriangle,
+  ExternalLink, Loader2, RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/AuthProvider';
 
@@ -35,24 +22,23 @@ interface ModerationResource {
 }
 
 export default function ModerationPage() {
-  const [resources, setResources] = useState<ModerationResource[]>([]);
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'pending' | 'review' | 'all'>('pending');
+  const [attempt, refresh] = useState(0);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
   const { user, profile, loading: authLoading, switchRole } = useAuth();
-  const router = useRouter();
   const supabase = createClient();
-
-  // Do not redirect away — allow testing and viewing with a helpful role switch banner
+  const canReview = profile?.role === 'admin' || profile?.role === 'faculty';
+  const key = JSON.stringify([activeTab, attempt, user?.id, profile?.role]);
+  const [result, setResult] = useState<{ key: string; rows: ModerationResource[] | null }>();
+  const loading = authLoading || result?.key !== key;
+  const resources = result?.rows ?? [];
 
   useEffect(() => {
-    fetchQueue();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
-
-  const fetchQueue = async () => {
-    setLoading(true);
-    try {
+    if (authLoading) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    async function fetchQueue() {
       let query = supabase
         .from('resources')
         .select(`
@@ -74,18 +60,19 @@ export default function ModerationPage() {
         query = query.eq('status', 'needs_review');
       }
 
-      const { data, error } = await query;
-      if (error) throw error;
-      setResources(data as unknown as ModerationResource[] || []);
-    } catch (err) {
-      console.error('Fetch queue error:', err);
-    } finally {
-      setLoading(false);
+      const { data, error } = await query.abortSignal(signal);
+      if (!signal.aborted)
+        setResult({ key, rows: error ? null : data as unknown as ModerationResource[] });
     }
-  };
+    fetchQueue().catch(() => {
+      if (!signal.aborted) setResult({ key, rows: null });
+    });
+    return () => controller.abort();
+  }, [activeTab, authLoading, key, supabase]);
 
   const handleDecision = async (id: string, decision: 'approve' | 'reject' | 'archive') => {
-    if (!user) return;
+    if (!user || !canReview || actionLoading) return;
+    setActionError('');
     setActionLoading(id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -98,11 +85,10 @@ export default function ModerationPage() {
         }),
       });
 
-      if (res.ok) {
-        setResources(prev => prev.filter(r => r.id !== id));
-      }
-    } catch (err) {
-      console.error('Decision error:', err);
+      if (!res.ok) throw Error();
+      refresh(n => n + 1);
+    } catch {
+      setActionError('The decision could not be saved. Please try again.');
     } finally {
       setActionLoading(null);
     }
@@ -137,7 +123,7 @@ export default function ModerationPage() {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={fetchQueue}
+            onClick={() => refresh(n => n + 1)}
             className="btn-glass-secondary px-3 py-2 text-xs flex items-center gap-1.5"
             title="Refresh queue"
           >
@@ -167,7 +153,7 @@ export default function ModerationPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center p-1 rounded-2xl bg-slate-900/80 border border-white/10 w-fit">
+      <div className="flex items-center p-1 rounded-2xl bg-slate-900/80 border border-white/10 w-fit max-w-full flex-wrap">
         <button
           onClick={() => setActiveTab('pending')}
           className={`px-4 py-2 text-xs font-medium rounded-xl transition-all flex items-center gap-1.5 ${
@@ -202,6 +188,7 @@ export default function ModerationPage() {
         </button>
       </div>
 
+      {actionError && <p role="alert">{actionError}</p>}
       {/* Queue Table */}
       <div className="glass-panel overflow-hidden">
         {loading ? (
@@ -209,12 +196,14 @@ export default function ModerationPage() {
             <Loader2 className="w-8 h-8 text-orange-400 animate-spin mb-2" />
             <span className="text-xs font-mono text-slate-400">Loading moderation records...</span>
           </div>
+        ) : !result?.rows ? (
+          <p role="alert" className="p-6">The queue couldn’t load. Use Refresh to try again.</p>
         ) : resources.length === 0 ? (
           <div className="text-center py-20 px-6">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-3 opacity-80" />
-            <h3 className="text-base font-bold text-white mb-1">Queue is Clear!</h3>
+            <h3 className="text-base font-bold text-white mb-1">No resources in this view</h3>
             <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              No submissions currently require faculty verification in this tab. All uploaded academic content is up to date.
+              Choose another view or refresh to check for new submissions.
             </p>
           </div>
         ) : (
@@ -261,7 +250,7 @@ export default function ModerationPage() {
                     </td>
 
                     <td className="p-4">
-                      {res.ai_confidence ? (
+                      {res.ai_confidence !== null ? (
                         <div className="flex items-center gap-1.5 font-mono text-slate-300">
                           <div 
                             className="w-2 h-2 rounded-full"
@@ -301,7 +290,7 @@ export default function ModerationPage() {
                         </Link>
 
                         <button
-                          disabled={actionLoading === res.id}
+                          disabled={!canReview || !!actionLoading}
                           onClick={() => handleDecision(res.id, 'approve')}
                           className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1 transition-all disabled:opacity-50"
                         >
@@ -309,7 +298,7 @@ export default function ModerationPage() {
                         </button>
 
                         <button
-                          disabled={actionLoading === res.id}
+                          disabled={!canReview || !!actionLoading}
                           onClick={() => handleDecision(res.id, 'reject')}
                           className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 transition-all disabled:opacity-50"
                         >
