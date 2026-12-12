@@ -110,23 +110,29 @@ function Quiz({ questions }: { questions: Question[] }) {
   ).length;
   const answered = Object.keys(answers).length;
   const top = useRef<HTMLHeadingElement>(null);
+  const [reviewOnly, setReviewOnly] = useState(false);
+  const total = questions.length;
+  const progress = graded ? score : answered;
   return (
     <>
-      <h2 ref={top} tabIndex={-1}>
-        Practice quiz
-      </h2>
-      <p role="status">
-        {graded
-          ? score +
-            " of " +
-            questions.length +
-            " correct · " +
-            Math.round((100 * score) / questions.length) +
-            "%"
-          : answered + " of " + questions.length + " answered"}
-      </p>
+      <div className={s.quizHeader}>
+        <h2 ref={top} tabIndex={-1}>Practice quiz</h2>
+        <p role="status">
+          {graded
+            ? `${score} of ${total} correct · ${Math.round(100 * score / total)}%`
+            : `${answered} of ${total} answered`}
+        </p>
+      </div>
+      <progress className={s.progress} value={progress} max={total}
+        aria-label={graded ? "Correct answers" : "Questions answered"} />
+      {graded && score < total && (
+        <button aria-pressed={reviewOnly} onClick={() => setReviewOnly(!reviewOnly)}>
+          {reviewOnly ? "Show all questions" : `Review missed questions (${total - score})`}
+        </button>
+      )}
       {questions.map((q, i) => (
-        <fieldset className={s.question} key={i} disabled={graded}>
+        <fieldset className={s.question} key={i} disabled={graded}
+          hidden={reviewOnly && answers[i] === q.correct}>
           <legend>
             {i + 1}. {q.question}
           </legend>
@@ -134,7 +140,8 @@ function Quiz({ questions }: { questions: Question[] }) {
             const letter = String.fromCharCode(65 + j);
             const correct = letter === q.correct;
             return (
-              <label key={j} data-correct={graded && correct}>
+              <label key={j} data-correct={graded && correct}
+                data-missed={graded && !correct && answers[i] === letter}>
                 <input
                   type="radio"
                   name={"question-" + i}
@@ -143,6 +150,7 @@ function Quiz({ questions }: { questions: Question[] }) {
                 />
                 <span>{letter}. {option}</span>
                 {graded && correct && <strong>Correct</strong>}
+                {graded && !correct && answers[i] === letter && <strong>Your answer</strong>}
               </label>
             );
           })}
@@ -153,7 +161,10 @@ function Quiz({ questions }: { questions: Question[] }) {
         className={s.primary}
         disabled={!graded && answered !== questions.length}
         onClick={() => {
-          if (graded) set({});
+          if (graded) {
+            set({});
+            setReviewOnly(false);
+          }
           grade(!graded);
           top.current?.focus();
         }}

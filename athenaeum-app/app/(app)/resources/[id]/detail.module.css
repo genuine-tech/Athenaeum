@@ -261,6 +261,24 @@
 .message button {
   margin-inline: auto;
 }
+.quizHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.quizHeader p {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 14px 0 20px;
+  accent-color: var(--accent);
+}
 .question {
   margin: 28px 0;
   min-width: 0;
@@ -278,6 +296,24 @@
   border-radius: 10px;
   margin: 7px 0;
   cursor: pointer;
+}
+.question label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.question:disabled label {
+  cursor: default;
+}
+.question label[data-missed="true"] {
+  border-style: dashed;
+  border-color: var(--muted);
+  background: transparent;
+}
+.question label[data-missed="true"] strong {
+  color: var(--ink);
+}
+.question label span {
+  min-width: 0;
 }
 .question input {
   accent-color: var(--accent);
