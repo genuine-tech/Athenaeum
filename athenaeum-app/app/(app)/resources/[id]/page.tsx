@@ -145,6 +145,11 @@ function Reader({ id }: { id: string }) {
             headers: { "Content-Type": "application/json", authorization },
             body: JSON.stringify(voting ? { vote: action } : { decision: action }),
           });
+      if (response.status === 409 && !voting) {
+        setError("This resource has changed. Review its latest status.");
+        reload((n) => n + 1);
+        return;
+      }
       if (!response.ok) throw Error();
       if (action === "delete") {
         router.replace(backHref);
@@ -167,7 +172,7 @@ function Reader({ id }: { id: string }) {
             prev && {
               ...prev,
               status: data.status,
-              approved_by: action === "approve" ? userId : null,
+              approved_by: action === "approve" ? userId : prev.approved_by,
             },
         );
         reload((n) => n + 1);
@@ -321,7 +326,7 @@ function Reader({ id }: { id: string }) {
             {manager && (
               <details>
                 <summary>Manage resource</summary>
-                {faculty && r.status === "pending_approval" && (
+                {faculty && (r.status === "pending_approval" || r.status === "needs_review") && (
                   <>
                     <button disabled={busy} onClick={() => act("approve")}>
                       Approve

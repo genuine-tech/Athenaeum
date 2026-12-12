@@ -86,6 +86,11 @@ export default function ModerationPage() {
         }),
       });
 
+      if (res.status === 409) {
+        setActionError('This submission has already changed. The queue has been refreshed.');
+        refresh(n => n + 1);
+        return;
+      }
       if (!res.ok) throw Error();
       refresh(n => n + 1);
     } catch {
@@ -292,21 +297,23 @@ export default function ModerationPage() {
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
 
-                        <button
-                          disabled={!canReview || !!actionLoading}
-                          onClick={() => handleDecision(res.id, 'approve')}
-                          className="min-h-11 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                        </button>
+                        {(res.status === 'pending_approval' || res.status === 'needs_review') && <>
+                          <button
+                            disabled={!!actionLoading}
+                            onClick={() => handleDecision(res.id, 'approve')}
+                            className="min-h-11 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                          </button>
 
-                        <button
-                          disabled={!canReview || !!actionLoading}
-                          onClick={() => handleDecision(res.id, 'reject')}
-                          className="min-h-11 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
-                        >
-                          <XCircle className="w-3.5 h-3.5" /> Reject
-                        </button>
+                          <button
+                            disabled={!!actionLoading}
+                            onClick={() => handleDecision(res.id, 'reject')}
+                            className="min-h-11 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
+                          >
+                            <XCircle className="w-3.5 h-3.5" /> Reject
+                          </button>
+                        </>}
                       </div>
                     </td>
                   </tr>
