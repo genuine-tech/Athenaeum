@@ -66,7 +66,7 @@ Athenaeum implements all 16 specifications defined in the engineering build stan
 
 | Code | Feature Title | Architectural Implementation & Highlights |
 | :---: | :--- | :--- |
-| **F-01** | **Dual-Perspective Access** | Role-based permission layer (`student`, `faculty`, `admin`) enforced via Supabase Row-Level Security (RLS). Includes a **live 1-click perspective switcher** in the top navigation bar for seamless demonstration. |
+| **F-01** | **Campus access** | Students can submit work. Only administrator-assigned faculty and administrators can review it. |
 | **F-02** | **Self-Organizing Document Ingestion** | Drag-and-drop studio where **Gemini 2.5 Flash** inspects raw documents, extracts structured metadata, predicts subject alignment, determines academic year, and assigns topic tags. |
 | **F-03** | **Multi-Format Document Processing** | Native processing and validation for PDF, DOCX, PPTX, PNG, and JPG up to 25MB with automated client/server sanity verification. |
 | **F-04** | **Hybrid Semantic Retrieval** | Combines full-text keyword matching with **768-dimensional pgvector cosine distance** (`match_resource_chunks`), allowing students to search by concept rather than exact keywords. |
@@ -104,7 +104,7 @@ Athenaeum is designed around two primary academic personas:
 ```
 
 > [!TIP]
-> **Presenter Demo Highlight**: Show the judge the **"Perspective Switcher"** in the top navbar. In one click, you can switch from Student mode to Faculty mode, immediately unlocking the Governance Queues and Institutional Radar without logging out!
+> Demonstrate the review workflow with separate student and faculty accounts. Submit a resource as a student and open the moderation queue in the faculty session.
 
 ---
 

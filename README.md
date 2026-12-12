@@ -47,7 +47,7 @@ In contemporary universities and engineering colleges, academic materials exist 
 1. **Curriculum-Grounded AI Tutoring**: AI answers generated using Google Gemini 2.5 Flash strictly verified against college-specific lecture materials, with clickable source citations.
 2. **Autonomous Semantic Vector Ingestion**: Raw files (PDF, DOCX, PPTX, Images) are auto-classified, tagged, chunked, and embedded into **768-dimensional vector space** using `gemini-embedding-001` and PostgreSQL `pgvector`.
 3. **Academic Freshness Guard**: An algorithmic exponential time-decay engine ($\lambda$-decay) that automatically down-ranks outdated files and flags deprecated course curricula with visual alert badges.
-4. **Dual-Perspective Institutional Governance**: Seamless one-click role switching between **Student** learning tools (Study Aids Hub, 3D Flashcards, AI Quizzes) and **Faculty/Admin** oversight (Moderation Queues, Institutional Curriculum Coverage Radar, Subject Management).
+4. **Campus roles** give students access to learning tools and staff access to review queues and subject management.
 5. **Integrated Campus Operations (ERP)**: Smart attendance tracking, placement & recruitment pipeline management, timetable slots, student grades, and real-time urgent college circulars.
 
 ---
@@ -122,7 +122,7 @@ graph LR
 2. **Autonomous Document Understanding**: Gemini 2.5 Flash inspects uploaded documents at write-time, automatically extracting subject mapping, academic year, semester, document type, and thematic tags without manual form-filling.
 3. **Algorithmic Freshness Decay ($\lambda$-Decay)**: Incorporates time-decay mathematics ($S(t) = S_0 \cdot e^{-\lambda t}$) that continuously de-weights legacy notes and displays visual `⚠ Outdated` badges on syllabi older than 3 years.
 4. **Interactive 3D WebGL Learning**: Immersive Three.js particle galaxies on the landing page and interactive force-directed 3D constellation graphs representing subject-resource interconnections.
-5. **Dual-Perspective Architecture**: Live 1-click perspective switcher allowing instant transitions between **Student View** (vault, chat, study aids) and **Faculty View** (verification queues, coverage gap analytics, subject creation) enforced by Supabase Row-Level Security.
+5. **Faculty access** is assigned by campus administrators. Students can browse, upload, and study without review privileges.
 
 ---
 
@@ -132,7 +132,7 @@ Athenaeum implements 16 core platform specifications alongside a full campus ope
 
 | Feature Code | Module Name | Description & Architectural Highlights | Primary Interface |
 | :---: | :--- | :--- | :--- |
-| **F-01** | **Dual-Perspective Access** | Role-based permission layer (`student`, `faculty`, `admin`) with a live 1-click perspective switcher in the navbar. Enforced via Supabase Row-Level Security (RLS). | Global TopNavbar |
+| **F-01** | **Campus access** | Supabase Auth and row policies enforce student, faculty and administrator permissions. | Navigation and API |
 | **F-02** | **Self-Organizing Ingestion** | Drag-and-drop upload studio where Gemini 2.5 Flash analyzes files, extracts metadata, predicts subjects, and generates topic tags. | `/upload` |
 | **F-03** | **Multi-Format Processing** | Native processing and sanity validation for PDF, DOCX, PPTX, PNG, and JPG up to 25MB with client-side and server-side verification. | `/upload` |
 | **F-04** | **Hybrid Semantic Retrieval** | Combines full-text keyword indexing with **768-dimensional pgvector cosine distance** (`match_resource_chunks`), enabling concept-level search. | `/browse` |
@@ -324,7 +324,7 @@ flowchart TD
 
 ## 6. User Roles & Dual-Perspective Architecture
 
-Athenaeum is built around two core academic user personas, governed by Supabase Row-Level Security policies and a live navigation perspective switch:
+Apply `0005_faculty_access.sql` after the core schema and grants. New accounts start as students. An administrator can set `app_metadata.campus_role` to `faculty` or `admin` through the Supabase Admin API. Remove the field to restore student access. Sign in again to refresh the displayed controls. User-editable metadata cannot grant access.
 
 ```
 ┌──────────────────────────────────────────┬──────────────────────────────────────────┐
