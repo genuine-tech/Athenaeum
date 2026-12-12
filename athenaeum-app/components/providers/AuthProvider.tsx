@@ -149,31 +149,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (error) return { error: error.message };
 
-    // Sync profile via server API with service role to guarantee RLS immunity and auto-confirm
-    if (data.user) {
-      try {
-        await fetch('/api/auth/sync-profile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: data.user.id,
-            full_name: fullName,
-            role,
-          }),
-        });
-      } catch (syncErr) {
-        console.error('Profile sync error:', syncErr);
-      }
-
-      // If session wasn't auto-established, attempt immediate sign-in since account was auto-confirmed
-      if (!data.session) {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (signInError) {
-          return { error: null, needsConfirmation: true };
-        }
-      }
-    }
-
+    // Supabase creates the profile from signup metadata via handle_new_user.
+    if (!data.session) return { error: null, needsConfirmation: true };
     return { error: null };
   };
 
@@ -194,21 +171,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const switchRole = async (newRole: 'student' | 'faculty') => {
     if (!user) return;
     try {
-      await fetch('/api/auth/sync-profile', {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || session.user.id !== user.id) return;
+      const response = await fetch('/api/auth/sync-profile', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: user.id,
-          role: newRole,
-        }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ role: newRole }),
       });
-      setProfile(prev => prev ? { ...prev, role: newRole } : {
-        id: user.id,
-        full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
-        role: newRole,
-        department: 'Computer Engineering',
-        semester: 4,
-      });
+      if (!response.ok) throw Error('Profile update failed');
+      const { profile } = await response.json();
+      if (activeUserId.current === user.id) setProfile(profile);
     } catch (err) {
       console.error('Failed to switch role:', err);
     }
