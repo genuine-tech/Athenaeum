@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
+import { readUploadBytes } from '@/lib/ai/upload-content';
+import { readOfficeText } from '@/lib/ai/office-text';
 import { generateStudyAid } from '@/lib/ai/gemini';
 
 // F-09: AI Study Aid Generation
@@ -19,7 +21,7 @@ export async function POST(
 
     const { data: resource, error: resError } = await supabase
       .from('resources')
-      .select('title, file_url, file_type, ai_summary, ai_tags')
+      .select('file_url, file_type, ai_summary')
       .eq('id', id)
       .eq('status', 'ready')
       .maybeSingle();
@@ -40,53 +42,35 @@ export async function POST(
     if (cached) return NextResponse.json({ aid: cached });
 
     // Get resource chunks for content
-    const { data: chunks } = await supabase
+    const { data: chunks, error: chunkError } = await supabase
       .from('resource_chunks')
       .select('content')
       .eq('resource_id', id)
       .order('chunk_index', { ascending: true });
 
-    let content = (chunks || []).map(c => c.content).filter(Boolean).join('\n\n');
+    if (chunkError) throw chunkError;
+    let content = (chunks ?? []).map(chunk => chunk.content?.trim()).filter(Boolean).join('\n\n');
     let filePart: { data: string; mimeType: string } | undefined;
 
-    // If chunks are not present, fetch the file directly (supports PDFs and images)
     if (!content && resource.file_url) {
       try {
-        const fileRes = await fetch(resource.file_url);
-        if (fileRes.ok) {
-          const buffer = await fileRes.arrayBuffer();
-          if (resource.file_type === 'application/pdf' && buffer.byteLength < 15 * 1024 * 1024) {
-            filePart = {
-              data: Buffer.from(buffer).toString('base64'),
-              mimeType: 'application/pdf',
-            };
-            content = `Academic Course Material: ${resource.title}. Please extract and analyze all pages and key technical concepts.`;
-          } else if (resource.file_type?.startsWith('image/') && buffer.byteLength < 15 * 1024 * 1024) {
-            filePart = {
-              data: Buffer.from(buffer).toString('base64'),
-              mimeType: resource.file_type,
-            };
-            content = `Academic Diagram / Scanned Note: ${resource.title}.`;
-          } else {
-            content = new TextDecoder().decode(buffer).slice(0, 15000);
-          }
+        const bytes = await readUploadBytes(resource.file_url, process.env.NEXT_PUBLIC_SUPABASE_URL!);
+        const mimeType = resource.file_type;
+        if (['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) {
+          filePart = { data: bytes.toString('base64'), mimeType };
+        } else {
+          content = readOfficeText(bytes, mimeType);
         }
-      } catch (fileErr) {
-        console.warn('Could not download raw file for aid generation:', fileErr);
+      } catch {
+        if (!resource.ai_summary?.trim()) {
+          return NextResponse.json({ error: 'The original document could not be read.' }, { status: 503 });
+        }
       }
     }
 
-    // Fallback: If still no content, use metadata
+    if (!content && !filePart) content = resource.ai_summary?.trim() ?? '';
     if (!content && !filePart) {
-      content = [
-        `Title: ${resource.title}`,
-        resource.ai_summary ? `Summary: ${resource.ai_summary}` : '',
-        resource.ai_tags?.length ? `Topic Tags: ${resource.ai_tags.join(', ')}` : '',
-      ].filter(Boolean).join('\n\n');
-    }
-
-    if (!content && !filePart) {
-      return NextResponse.json({ error: 'No content available for this resource' }, { status: 400 });
+      return NextResponse.json({ error: 'There is too little material to study.' }, { status: 422 });
     }
 
     // Generate study aid with Gemini
