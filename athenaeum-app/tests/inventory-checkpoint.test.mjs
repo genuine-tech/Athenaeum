@@ -5,7 +5,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  feedScope, snapshot, omissions, loadCheckpoint, saveCheckpoint, serialize, withWriter,
+  openDelivery, feedScope, snapshot, omissions, loadCheckpoint, saveCheckpoint, serialize, withWriter,
 } from "../scripts/inventory-checkpoint.mjs";
 
 async function fixture(t) {
@@ -91,4 +91,30 @@ test("recover a lost commit response only from a stable, verified replay", async
   assert.deepEqual(saved, []);
   assert.equal((await synchronize({ ...options, apply: true })).state, "current");
   assert.deepEqual(saved, [snapshot(scope, ["ONE"])]);
+});
+
+test("a restarted worker carries unresolved membership forward until the DB confirms it", async t => {
+  const { path, dir } = await fixture(t);
+  const one = snapshot(scope, ["ONE"]);
+  await saveCheckpoint(path, one);
+  async function restart(ids, outcome) {
+    return withWriter(path, async () => synchronize({
+      read: () => batch(...ids), checkpoint: await openDelivery(path, scope), apply: true,
+      rpc: (rows, revision) => {
+        if (!revision) return review(rows, outcome === "current" ? "skip" : "add");
+        if (outcome === "lost") throw new Error("unconfirmed_write");
+        if (outcome === "changed") return { state: "changed" };
+        assert.fail("unexpected database write");
+      },
+    }));
+  }
+  const ids = ["ONE", "TWO"];
+  await assert.rejects(restart(ids, "lost"), /unconfirmed_write/);
+  assert.deepEqual(await loadCheckpoint(path, scope), one);
+  assert.equal((await restart([...ids, "THREE"], "changed")).state, "changed");
+  assert.deepEqual(await restart(["ONE", "THREE"]), { state: "unresolved_delivery", missingFromPending: 1 });
+  assert.equal((await restart(ids, "current")).state, "current");
+  assert.deepEqual(await loadCheckpoint(path, scope), snapshot(scope, ids));
+  assert.equal((await restart([...ids, "THREE"], "changed")).state, "changed");
+  assert.deepEqual(await readdir(dir), ["stock.inventory.json"]);
 });
