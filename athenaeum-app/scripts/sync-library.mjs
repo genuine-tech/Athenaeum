@@ -1,4 +1,4 @@
-import { feedScope, loadCheckpoint, saveCheckpoint, withWriter } from "./inventory-checkpoint.mjs";
+import { feedScope, openDelivery, withWriter } from "./inventory-checkpoint.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { configuration } from "./inventory-config.mjs";
 import { readExport, fetchExport } from "./inventory-source.mjs";
@@ -35,12 +35,11 @@ async function main() {
 
   async function guardedCycle() {
     const scope = feedScope(options);
-    const previous = await loadCheckpoint(checkpointPath, scope);
+    const delivery = await openDelivery(checkpointPath, scope);
+    const { previous } = delivery;
     if (initialize && previous) return { state: "checkpoint_exists" };
     if (!previous && apply && !initialize) return { state: "checkpoint_missing" };
-    const result = await execute({
-      scope, previous, save: value => saveCheckpoint(checkpointPath, value),
-    });
+    const result = await execute(delivery);
     return { ...result, baselineCopies: previous?.members.length ?? 0 };
   }
 

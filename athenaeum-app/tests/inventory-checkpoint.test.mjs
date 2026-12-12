@@ -60,7 +60,7 @@ const review = (rows, action) => ({
 });
 
 test("incomplete replacements stop after authorization and before writes", async () => {
-  const checkpoint = { scope, previous: initial, save: assert.fail };
+  const checkpoint = { scope, previous: initial, prepare: assert.fail, confirm: assert.fail };
   const read = () => batch("PRIVATE-002", "NEW");
   const rpc = (rows, revision) => {
     assert.equal(revision, null);
@@ -78,7 +78,7 @@ test("incomplete replacements stop after authorization and before writes", async
 
 test("recover a lost commit response only from a stable, verified replay", async () => {
   const saved = [];
-  const checkpoint = { scope, previous: null, save: value => saved.push(value) };
+  const checkpoint = { scope, previous: null, prepare: () => {}, confirm: value => saved.push(value) };
   const read = () => batch("ONE");
   const rpc = (rows, revision) => revision ? {} : review(rows, "create");
   await assert.rejects(synchronize({ read, rpc, checkpoint, apply: true }), /unconfirmed_write/);
@@ -90,7 +90,5 @@ test("recover a lost commit response only from a stable, verified replay", async
   assert.equal(changed.state, "source_changed");
   assert.deepEqual(saved, []);
   assert.equal((await synchronize({ ...options, apply: true })).state, "current");
-  checkpoint.previous = saved[0];
-  await synchronize({ ...options, apply: true });
   assert.deepEqual(saved, [snapshot(scope, ["ONE"])]);
 });

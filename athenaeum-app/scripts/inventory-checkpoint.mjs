@@ -91,3 +91,30 @@ export async function withWriter(path, run) {
     }
   }
 }
+
+// A committed database transaction and a local rename cannot be atomic.
+// Keep the proposed membership separately until the outcome is confirmed.
+export async function openDelivery(path, scope) {
+  const intent = path + ".pending";
+  const previous = await loadCheckpoint(path, scope);
+  const pending = await loadCheckpoint(intent, scope);
+  if (previous && pending && omissions(previous, pending)) throw new Error("checkpoint_invalid");
+  let staged = !!pending;
+  return {
+    scope, previous, pending,
+    async prepare(next) {
+      await saveCheckpoint(intent, next);
+      staged = true;
+    },
+    async reject() {
+      // A definite refusal only clears this attempt. An older, ambiguous
+      // transaction may still need to be reconciled on the next cycle.
+      if (pending) await saveCheckpoint(intent, pending);
+      else await unlink(intent).catch(() => { throw new Error("checkpoint_write_failed"); });
+    },
+    async confirm(next) {
+      if (previous?.members.length !== next.members.length) await saveCheckpoint(path, next);
+      if (staged) await unlink(intent).catch(() => { throw new Error("checkpoint_write_failed"); });
+    },
+  };
+}

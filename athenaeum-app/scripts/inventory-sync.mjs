@@ -19,13 +19,15 @@ export async function synchronize({ read, rpc, apply = false, maxAdd = 20, histo
   const totals = inventoryTotals(plan.entries);
   const accessions = inputs.map(row => row.accession);
   const next = checkpoint && snapshot(checkpoint.scope, accessions);
+  if (checkpoint?.pending) {
+    const missing = omissions(checkpoint.pending, next);
+    if (missing) return { state: "unresolved_delivery", missingFromPending: missing };
+  }
   const absent = checkpoint?.previous && omissions(checkpoint.previous, next);
   if (absent) return { state: "incomplete", ...totals, absentSincePrevious: absent };
 
   const accepted = async state => {
-    if (checkpoint && apply && checkpoint.previous?.members.length !== next.members.length) {
-      await checkpoint.save(next);
-    }
+    if (apply && checkpoint) await checkpoint.confirm(next);
     const missing = checkpoint ? absent ?? undefined : history?.(accessions);
     return { state, ...totals, ...(missing !== undefined && { absentSincePrevious: missing }) };
   };
@@ -41,7 +43,11 @@ export async function synchronize({ read, rpc, apply = false, maxAdd = 20, histo
   // Only write the exact file we planned. The database checks the revision
   // again under a transaction lock before inserting any copies.
   if (text !== await read()) return { state: "source_changed" };
+  if (checkpoint) await checkpoint.prepare(next);
   const result = await rpc(inputs, plan.revision);
+  if (checkpoint && ["issues", "changed", "forbidden"].includes(result.state)) {
+    await checkpoint.reject();
+  }
   if (result.state === "issues") return blocked(result.issues);
   if (["changed", "forbidden"].includes(result.state)) return { state: result.state };
   if (result.state !== "applied" || result.added !== totals.copies)
