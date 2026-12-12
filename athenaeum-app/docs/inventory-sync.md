@@ -41,6 +41,41 @@ Use a single scheduling method per feed. The watch loop waits for each cycle to 
 
 The worker writes JSON lines to stdout. `current` means every submitted copy is registered, `preview` reports proposed additions and `applied` reports confirmed inserts. `copies` counts additions, `editions` counts new editions and `skipped` counts matched copies. With no checkpoint configured, after the first successful applied or current cycle, `absentSincePrevious` counts accessions missing from the preceding successful delivery in the same process. A restart clears that comparison.
 
+## Automatic scheduling
+
+The Windows task runs independently of the web app. The computer must be available and the installing user signed in. A local task does not provide continuous cloud hosting. It uses the installed Node executable, this checkout, its dependencies and the app's private `.env.local` file. Keep them in place and only run schedules from a trusted checkout.
+
+| Mode | What each run does |
+| --- | --- |
+| `audit` (default) | Read the Supabase library snapshot without a reader. Compare the five digital editions in `supabase/library/open-books.json` by URL and metadata, and report aggregate physical stock. Requires only the database settings. |
+| `preview` | Validate a configured feed and calculate proposed additions without applying them. |
+| `apply` | Import one cumulative delivery. Requires a confirmed checkpoint and an authorized administrator. Never initializes or removes stock. |
+
+From PowerShell in `athenaeum-app`, the following commands check the database, install a recurring read-only task and inspect it.
+
+```powershell
+npm run job:library -- audit
+./scripts/library-schedule.ps1 -Action Install -Mode audit -Minutes 15
+./scripts/library-schedule.ps1 -Action Status
+```
+
+The first trigger is one minute after installation. The interval is 5–1440 minutes. Windows skips overlapping launches and limits a run to four minutes. A failed run is recorded and the next trigger retries from a fresh plan. This interval is separate from the watch loop's delay. Use only one scheduler for each feed.
+
+### Switching to automatic imports
+
+1. Configure a stable cumulative source and run `npm run job:library -- preview`. Check the output against the original delivery. A manual check writes only a local receipt.
+2. Follow the checkpoint initialization steps below. Run `npm run job:library -- --check apply` to validate the local settings and saved baseline. This check does not contact Supabase.
+3. To replace a schedule, run `./scripts/library-schedule.ps1 -Action Remove` while idle, then `./scripts/library-schedule.ps1 -Action Install -Mode apply -Minutes 15`. Removal preserves the checkpoint and receipts. An existing task is never silently replaced.
+4. Inspect status after the first run. If access is revoked, remove the schedule until an authorized administrator is available. An external timer keeps firing even when one run returns `forbidden`.
+
+### Reading results
+
+The latest scheduled summary is stored in `.inventory-schedule/<mode>.json`. Manual npm runs use `.inventory-schedule/manual/`. Files contain UTC timestamps, states and aggregate counts. Windows status shows local time. Exit code 0 means success, 1 means a failed or blocked check, and 2 means invalid invocation, failed preflight or a receipt that could not be saved. Check the database before replaying a job whose receipt failed.
+
+- **drift** — Review missing or changed digital titles against the manifest. Extra catalogue entries are allowed. The audit never repairs or deletes records.
+- **Overdue** — Check sign-in, power and the task trigger. Status allows an additional four minutes after the expected run.
+- **Check job** — Inspect the exit code and corresponding receipt. An old or unmatched receipt cannot establish that the latest task succeeded.
+
 ## Protect a complete export across restarts
 
 Use this option for a cumulative list of copies. A rotating batch or a list that excludes books during checkout will trigger the omission check. Use a distinct checkpoint for each stable batch. Every worker for the same batch must use the same path and setting. Omitting the setting selects ordinary additive sync.
