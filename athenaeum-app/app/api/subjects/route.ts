@@ -31,24 +31,30 @@ export async function POST(request: NextRequest) {
   try {
     const user = await requestUser(request, supabase);
     if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-    const { name, code, department, semester } = await request.json().catch(() => ({}));
-
-    if (typeof name !== 'string' || !name.trim()) {
-      return NextResponse.json({ error: 'Subject name is required' }, { status: 400 });
-    }
-
     if (!hasStaffAccess(user)) {
       return NextResponse.json({ error: 'Only faculty and admin can create subjects' }, { status: 403 });
     }
 
+    const body = await request.json().catch(() => null);
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const department = typeof body?.department === 'string' ? body.department.trim() : '';
+    const semester = body?.semester;
+    const code = typeof body?.code === 'string' ? body.code.trim().toUpperCase() || null : null;
+    if (!name || name.length > 120 || !department || department.length > 100 ||
+        !Number.isInteger(semester) || semester < 1 || semester > 8 ||
+        (body.code != null && typeof body.code !== 'string') || (code && code.length > 24)) {
+      return NextResponse.json({ error: 'Check the course details and semester.' }, { status: 400 });
+    }
+
     // Check for duplicate code
     if (code) {
-      const { data: existing } = await supabase
+      const { data: existing, error: lookupError } = await supabase
         .from('subjects')
         .select('id')
-        .eq('code', code)
+        .ilike('code', code.replace(/[\\%_]/g, '\\$&'))
         .limit(1)
-        .single();
+        .maybeSingle();
+      if (lookupError) throw lookupError;
 
       if (existing) {
         return NextResponse.json({ error: 'A subject with this code already exists' }, { status: 409 });
