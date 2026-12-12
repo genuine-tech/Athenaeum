@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readInventoryCsv } from "../lib/inventory-csv.ts";
+import { readInventoryCsv, validateInventoryCsv } from "../lib/inventory-csv.ts";
 
 test("spreadsheet CSV retains leading zeroes, quoted authors, Unicode and file line numbers", () => {
   const csv = '\uFEFFISBN, AccessION, authors,title\r\n\r\n9780262046305,0012,"A, B","A ""quoted"" title – हिन्दी"\r\n';
@@ -26,5 +26,35 @@ test("batch and byte limits reject the entire input without truncating", () => {
     "accession,isbn\n" + "書".repeat(90000) + ",1"]) {
     assert.equal(readInventoryCsv(csv).rows.length, 0);
     assert.ok(readInventoryCsv(csv).issues.length);
+  }
+});
+
+const header = "accession,isbn,title,authors,category\n";
+
+test("equivalent editions share one ISBN even with a lowercase X check character", () => {
+  const csv = header + "A,0-8044-2957-x,Title,Author,CS\nB,9780804429573,Title,Author,CS";
+  const result = validateInventoryCsv(csv);
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(result.inputs.map(row => [row.isbn, row.isbn10]),
+    [["9780804429573", "080442957X"], ["9780804429573", "080442957X"]]);
+  const modern = validateInventoryCsv(header + "C,9791090636071,Title,Author,CS");
+  assert.equal(modern.inputs[0].isbn10, null);
+});
+
+test("rejects bad check digits, duplicate copies and inconsistent edition metadata together", () => {
+  const csv = header + ["A,0-306-40615-2,Title,Author,CS", "A,9780306406157,Title,Author,CS",
+    "B,9780306406157,New,Author,CS", "C,0306406153,Title,Author,CS", "D,9780306406159,Title,Author,CS",
+    "E,9780306406157,,Author,CS"].join("\n");
+  const result = validateInventoryCsv(csv);
+  assert.deepEqual(result.inputs, []);
+  assert.deepEqual(result.issues.map(error => error.line), [3, 4, 5, 6, 7]);
+});
+
+test("existing title imports accept only copy numbers and real UUID syntax", () => {
+  const id = "8f796a7d-5271-479b-b2d0-56c0f521f350";
+  assert.deepEqual(validateInventoryCsv("book_id,accession\n" + id + ", 00021 ").inputs,
+    [{ line: 2, book_id: id, accession: "00021" }]);
+  for (const row of ["bad,X,", id + ",, ", id + ",X,New title", id + "," + "X".repeat(81) + ",", id + ',"A\nB",']) {
+    assert.deepEqual(validateInventoryCsv("book_id,accession,title\n" + row).inputs, []);
   }
 });

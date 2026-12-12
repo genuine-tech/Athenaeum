@@ -60,3 +60,91 @@ export function readInventoryCsv(text: string): CsvResult {
   }
   return result;
 }
+
+type PrintEdition = {
+  isbn: string;
+  isbn10: string | null;
+  title: string;
+  authors: string;
+  category: string;
+  course_code: string | null;
+  call_no: string | null;
+  rack: string | null;
+};
+export type InventoryInput = { line: number; accession: string } & (
+  | { book_id: string }
+  | PrintEdition
+);
+
+// Store a single 13-digit key per edition. Match older catalogue records by
+// the equivalent 10-digit key too, including a possible X check character.
+function editionNumbers(value: string) {
+  const code = value.replace(/[- ]/g, "").toUpperCase();
+  const short = /^\d{9}[\dX]$/.test(code);
+  if (!short && !/^97[89]\d{10}$/.test(code)) return null;
+
+  const base = short ? "978" + code.slice(0, 9) : code.slice(0, 12);
+  const check = [...base].reduce((total, n, i) => total + Number(n) * (i % 2 ? 3 : 1), 0);
+  const isbn = base + ((10 - check % 10) % 10);
+  let isbn10: string | null = null;
+  if (base.startsWith("978")) {
+    const digits = base.slice(3);
+    const sum = [...digits].reduce((total, n, i) => total + Number(n) * (10 - i), 0);
+    const last = (11 - sum % 11) % 11;
+    isbn10 = digits + (last === 10 ? "X" : String(last));
+  }
+  if (code !== (short ? isbn10 : isbn)) return null;
+  return { isbn, isbn10 };
+}
+
+const limits: Record<Column, number> = {
+  accession: 80, book_id: 36, isbn: 32, title: 300, authors: 300,
+  category: 100, course_code: 50, call_no: 80, rack: 120,
+};
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+
+export function validateInventoryCsv(text: string) {
+  const { rows, issues } = readInventoryCsv(text);
+  const inputs: InventoryInput[] = [];
+  const copies = new Map<string, number>();
+  const editions = new Map<string, { line: number; details: string }>();
+
+  for (const { line, fields } of rows) {
+    const problem = (message: string) => issues.push({ line, problem: message });
+    const { accession, book_id, isbn, title, authors, category, course_code, call_no, rack } = fields;
+    for (const name of columns) {
+      const value = fields[name] ?? "";
+      if (value.length > limits[name]) problem("Shorten " + name + " to " + limits[name] + " characters.");
+      if (/\p{Cc}/u.test(value)) problem("Remove line breaks or control characters in " + name + ".");
+    }
+    if (!accession) problem("Enter a copy number in accession.");
+    else if (copies.has(accession)) problem("Copy number repeats line " + copies.get(accession) + ".");
+    else copies.set(accession, line);
+
+    if (book_id) {
+      if (!uuid.test(book_id)) problem("Choose an existing catalogue title.");
+      if (isbn || title || authors || category || course_code || call_no || rack)
+        problem("For an existing book_id, supply only its copy number.");
+      if (accession) inputs.push({ line, accession, book_id: book_id.toLowerCase() });
+      continue;
+    }
+
+    const identity = editionNumbers(isbn ?? "");
+    if (!identity) problem("Enter a valid ISBN-10 or ISBN-13, including the check digit.");
+    const missing = (["title", "authors", "category"] as const).filter(field => !fields[field]);
+    if (missing.length) problem("Missing " + missing.join(", ") + ".");
+    if (!identity || !accession || !title || !authors || !category) continue;
+    const edition: PrintEdition = {
+      ...identity, title, authors, category, course_code: course_code || null,
+      call_no: call_no || null, rack: rack || null,
+    };
+    const first = editions.get(identity.isbn);
+    const details = JSON.stringify(edition);
+    if (first && first.details !== details)
+      problem("Use the same edition details as line " + first.line + " for this ISBN.");
+    if (!first) editions.set(identity.isbn, { line, details });
+    inputs.push({ line, accession, ...edition });
+  }
+  issues.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
+  return { inputs: issues.length ? [] : inputs, issues };
+}
