@@ -1,0 +1,75 @@
+.dialog {
+  margin: auto;
+  width: min(460px, 100% - 28px);
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--panel);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog::backdrop {
+  background: rgb(3 8 18 / 72%);
+  backdrop-filter: blur(5px);
+}
+.dialog header, .dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dialog h2 {
+  font: 400 32px/1.1 var(--display-font);
+  letter-spacing: -.04em;
+}
+.dialog header button { padding: 0; width: 44px; }
+.dialog svg { width: 18px; height: 18px; }
+.dialog p {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dialog fieldset, .dialog label, .pair, .receipt {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+.dialog fieldset { margin-top: 20px; }
+.dialog label {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.pair { grid-template-columns: 1.3fr 1fr; }
+.dialog input, .dialog select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding-inline: 11px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+}
+.dialog input::placeholder { color: var(--muted); opacity: .8; }
+.dialog footer {
+  justify-content: flex-end;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.dialog :disabled { opacity: .7; cursor: wait; }
+.dialog [role="alert"] { color: var(--danger); }
+.receipt { margin-top: 24px; }
+.receipt svg { width: 32px; height: 32px; color: var(--good); }
+.receipt strong { color: var(--ink); }
+@media (max-width: 359px) {
+  .pair { grid-template-columns: 1fr; }
+  .dialog footer { flex-wrap: wrap; }
+}
