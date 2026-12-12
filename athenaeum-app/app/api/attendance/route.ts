@@ -2,9 +2,51 @@ import { hasStaffAccess } from '@/lib/campus-access';
 import { NextResponse } from 'next/server';
 import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
-export async function GET() {
+async function liveAttendance(request: Request) {
+  const db = createServiceClient();
+  const user = await requestUser(request, db);
+  if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+  const staff = hasStaffAccess(user);
+  const [history, courses, roster] = await Promise.all([
+    db.from('attendance_records').select('id, subject_id, lecture_date, slot_time, status', { count: 'exact' })
+      .eq('student_id', user.id).order('lecture_date', { ascending: false }).order('id'),
+    db.from('subjects').select('id, name, code, department, semester', { count: 'exact' }).order('name'),
+    staff ? db.from('profiles').select('id, full_name, department, semester', { count: 'exact' })
+      .eq('role', 'student').order('full_name') : null,
+  ]);
+  for (const result of [history, courses, roster]) {
+    if (result?.error) throw result.error;
+    if (result && result.count !== result.data?.length) throw Error('Incomplete attendance records');
+  }
+  const catalog = (courses.data ?? []).map(course => ({
+    ...course, code: course.code ?? '', attended: 0, total: 0,
+  }));
+  const byId = new Map(catalog.map(course => [course.id, course]));
+  const recentLogs = (history.data ?? []).map(row => {
+    const course = byId.get(row.subject_id);
+    if (course && row.status && row.status !== 'excused') {
+      course.total++;
+      if (row.status === 'present' || row.status === 'late') course.attended++;
+    }
+    return {
+      id: row.id, date: row.lecture_date, slot: row.slot_time ?? '', subject: course?.name ?? 'Unknown course',
+      status: row.status ?? '', room: '',
+    };
+  });
+  const subjects = catalog.filter(course => course.total > 0);
+  return NextResponse.json({
+    isDemo: false, subjects, recentLogs, courses: staff ? catalog : [],
+    totalAttended: subjects.reduce((sum, row) => sum + row.attended, 0),
+    totalConducted: subjects.reduce((sum, row) => sum + row.total, 0),
+    enrolledStudents: (roster?.data ?? []).map(({ id, full_name, department, semester }) => ({
+      id, name: full_name, department, semester, roll_no: 'ID ' + id.slice(0, 8),
+    })),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+export async function GET(request: Request) {
   try {
-    // The attendance overview currently serves sample records.
+    if (request.headers.has('authorization')) return await liveAttendance(request);
     const sampleSubjects = [
       { id: 'sub-1', name: 'Design & Analysis of Algorithms', code: 'CS501', attended: 34, total: 38 },
       { id: 'sub-2', name: 'Database Management Systems', code: 'CS502', attended: 29, total: 34 },
@@ -70,6 +112,7 @@ export async function GET() {
     ];
 
     return NextResponse.json({
+      isDemo: true,
       overallPercentage,
       totalAttended,
       totalConducted,
