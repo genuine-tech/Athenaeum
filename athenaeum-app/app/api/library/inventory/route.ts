@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { inventoryStatus } from "@/lib/inventory-status";
 import { campusRole } from "@/lib/campus-access";
 import { readInventoryBody, validateInventoryCsv } from "@/lib/inventory-csv";
 import { createServiceClient, requestUser } from "@/lib/supabase/server";
@@ -51,4 +54,27 @@ export function POST(request: Request) {
 
 export function PUT(request: Request) {
   return inventory(request, true);
+}
+
+export async function GET(request: Request) {
+  try {
+    const user = await requestUser(request, createServiceClient());
+    if (!user) return reply({ error: "Sign in again to view inventory." }, 401);
+    if (campusRole(user) !== "admin") return denied();
+
+    // A deployment without a local worker has no result to display.
+    const file = await readFile(".inventory-schedule/latest.json", "utf8").catch(error => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (file === null) return reply({ latest: null });
+    const source = JSON.parse(file);
+    const project = createHash("sha256").update(process.env.NEXT_PUBLIC_SUPABASE_URL!).digest("hex");
+    if (source.project !== project) return reply({ latest: null });
+    const latest = inventoryStatus(source);
+    if (!latest) throw new Error("Invalid receipt");
+    return reply({ latest });
+  } catch {
+    return reply({ error: "Couldn’t read the last inventory check." }, 503);
+  }
 }
