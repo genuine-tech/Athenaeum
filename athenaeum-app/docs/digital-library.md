@@ -11,7 +11,7 @@ Open **Campus → Digital library** at `/erp#library`. Guests see a labelled sam
 - A reader can extend a loan once by 14 days through the original due date. Overdue loans require a return. Staff use the same reference and copy number to **Record return**. A new hold uses a fresh reference.
 - Faculty and administrators can run the desk. Another staff member must process their personal loans. A deleted reader’s outstanding loan stays unavailable. A library operator can retrieve the reference by accession in the protected copies table to record its physical return.
 
-These limits are application defaults. The catalogue has no automatic feed from an institutional library, and the desk does not calculate fines.
+These limits are application defaults. A server operator can configure [additive stock sync](inventory-sync.md) from a trusted CSV export. The desk does not calculate fines.
 
 ## Registering stock
 

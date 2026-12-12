@@ -2,7 +2,7 @@
 
 Open **Campus → Digital library → Print inventory** with a campus administrator account. Faculty can issue and return books at the circulation desk. Students and guests have no stock registration controls.
 
-**Register only verified copies that are ready to lend.** Each new copy becomes available for holds immediately. This import does not synchronize with an institutional system, import existing loans, change a reader’s account or remove stock.
+**Register only verified copies that are ready to lend.** Each new copy becomes available for holds immediately. For repeated deliveries, use the [inventory sync worker](inventory-sync.md). Neither method imports existing loans, changes a reader’s account or removes stock.
 
 ## Register copies of an existing title
 
