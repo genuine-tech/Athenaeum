@@ -101,6 +101,8 @@ function AuthForm() {
       <p>
         {register
           ? "New accounts start as students. Your campus administrator assigns faculty access."
+          : destination === "/erp#fees"
+            ? "Sign in to check your private fee statement."
           : destination === "/erp#hall-ticket"
             ? "Sign in to check your private exam ticket."
           : destination === "/moderation"

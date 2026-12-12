@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   BookOpen,
   ClipboardList,
@@ -163,10 +164,13 @@ export default function Fees({ records }: { records: FeeRecords }) {
 
   return (
     <div className={styles.fees}>
+      <Link href="/auth?next=fees" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--control-radius)] bg-[var(--action)] px-3 py-2 text-center text-[13px] font-semibold text-[var(--action-ink)] sm:justify-self-start">
+        <Wallet aria-hidden="true" size={16} /> Sign in to check your fee statement
+      </Link>
       <section className={styles.balance} aria-labelledby="balance-heading">
         <div>
           <h3 id="balance-heading">
-            <Wallet aria-hidden="true" /> Outstanding balance
+            <Wallet aria-hidden="true" /> Sample balance
           </h3>
           <p className={styles.total}>
             {totalDue === null ? "Unavailable" : rupees.format(totalDue)}

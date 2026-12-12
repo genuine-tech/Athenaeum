@@ -8,6 +8,7 @@ export function uploadSignInHref(subject: string) {
 }
 
 export function afterSignIn(destination: string | null, subject: string | null = null) {
+  if (destination === "fees") return "/erp#fees";
   if (destination === "hall-ticket") return "/erp#hall-ticket";
   if (destination === "moderation") return "/moderation";
   if (destination === "profile") return "/profile";
