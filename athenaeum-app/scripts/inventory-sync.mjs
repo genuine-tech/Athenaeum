@@ -1,9 +1,10 @@
 import { validateInventoryCsv } from "../lib/inventory-csv.ts";
+import { omissions, snapshot } from "./inventory-checkpoint.mjs";
 import { inventoryTotals } from "../lib/inventory.ts";
 
 // Recompute the plan every cycle, including for unchanged files. Database
 // changes or a lost commit response can invalidate a local file checksum.
-export async function synchronize({ read, rpc, apply = false, maxAdd = 20, history }) {
+export async function synchronize({ read, rpc, apply = false, maxAdd = 20, history, checkpoint }) {
   const text = await read();
   const { inputs, issues } = validateInventoryCsv(text);
   const blocked = problems => ({ state: "blocked", issues: problems });
@@ -16,11 +17,23 @@ export async function synchronize({ read, rpc, apply = false, maxAdd = 20, histo
       plan.entries.some((item, i) => item.accession !== inputs[i].accession ||
         !["skip", "add", "create"].includes(item.action))) throw new Error("invalid_plan");
   const totals = inventoryTotals(plan.entries);
-  const accepted = state => {
-    const missing = history?.(inputs.map(row => row.accession));
+  const accessions = inputs.map(row => row.accession);
+  const next = checkpoint && snapshot(checkpoint.scope, accessions);
+  const absent = checkpoint?.previous && omissions(checkpoint.previous, next);
+  if (absent) return { state: "incomplete", ...totals, absentSincePrevious: absent };
+
+  const accepted = async state => {
+    if (checkpoint && apply && checkpoint.previous?.members.length !== next.members.length) {
+      await checkpoint.save(next);
+    }
+    const missing = checkpoint ? absent ?? undefined : history?.(accessions);
     return { state, ...totals, ...(missing !== undefined && { absentSincePrevious: missing }) };
   };
-  if (!totals.copies) return accepted("current");
+  if (!totals.copies) {
+    // A current plan can still advance the baseline after a lost RPC reply.
+    if (apply && checkpoint && text !== await read()) return { state: "source_changed" };
+    return accepted("current");
+  }
   if (!apply) return { state: "preview", ...totals };
   if (!Number.isInteger(maxAdd) || maxAdd < 1 || maxAdd > 200 || totals.copies > maxAdd)
     return { state: "limit", ...totals };
