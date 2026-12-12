@@ -35,7 +35,11 @@ if ($Action -eq 'Status') {
     }
     $health = if ($existing.State -eq 'Disabled') { 'Disabled' }
         elseif ($existing.State -eq 'Running') { 'Running' }
-        elseif ($info.LastRunTime.Year -lt 2000) { 'Awaiting first run' }
+        elseif ($info.LastRunTime.Year -lt 2000) {
+            $first = [datetimeoffset]$existing.Triggers.StartBoundary
+            if ([datetimeoffset]::Now -gt $first.AddMinutes(4)) { 'Overdue' }
+            else { 'Awaiting first run' }
+        }
         elseif ((Get-Date) -gt $info.LastRunTime.Add($interval).AddMinutes(4)) { 'Overdue' }
         elseif ($info.LastTaskResult -ne 0 -or $outcome -notin 'verified','current','applied','preview') { 'Check job' }
         else { 'Healthy' }
