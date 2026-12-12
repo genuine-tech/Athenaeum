@@ -62,7 +62,9 @@ export default function UploadPage() {
 
 function UploadFromLink({ pageHeading }: { pageHeading: RefObject<HTMLHeadingElement | null> }) {
   const linkedSubject = uploadSubjectId(useSearchParams().get("subject"));
-  return <UploadForm key={linkedSubject} linkedSubject={linkedSubject} pageHeading={pageHeading} />;
+  const { user, loading } = useAuth();
+  if (loading) return <p role="status">Opening upload form…</p>;
+  return <UploadForm key={linkedSubject + ":" + (user?.id ?? "guest")} linkedSubject={linkedSubject} pageHeading={pageHeading} />;
 }
 
 function UploadForm({ linkedSubject, pageHeading }: {
@@ -108,7 +110,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
       const {
         data: { session },
       } = await createClient().auth.getSession();
-      if (!session) {
+      if (!session || session.user.id !== user.id) {
         setSubmission({ state: "error", problem: signInProblem });
         return;
       }

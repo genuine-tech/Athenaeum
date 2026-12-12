@@ -1,3 +1,4 @@
+import { hasStaffAccess } from '@/lib/campus-access';
 import { fileIssue, normalizeUploadFile } from '@/lib/upload-file';
 import { uploadSubjectId } from '@/lib/upload-subject';
 import { after, NextRequest, NextResponse } from 'next/server';
@@ -60,13 +61,14 @@ export async function POST(request: NextRequest) {
     let supersedesResourceId: string | null = null;
     const versionId = typeof requestedVersion === 'string' ? uploadSubjectId(requestedVersion) : '';
     if (subjectId && versionId) {
-      const { data: previous, error: versionError } = await supabase
+      let versions = supabase
         .from('resources')
         .select('id')
         .eq('id', versionId)
         .eq('subject_id', subjectId)
-        .eq('status', 'ready')
-        .maybeSingle();
+        .eq('status', 'ready');
+      if (!hasStaffAccess(user)) versions = versions.eq('uploader_id', user.id);
+      const { data: previous, error: versionError } = await versions.maybeSingle();
       if (versionError) {
         return NextResponse.json({ error: 'Could not check the older resource. Try again.' }, { status: 503 });
       }

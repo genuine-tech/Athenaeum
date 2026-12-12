@@ -1,3 +1,5 @@
+import { useAuth } from "@/components/providers/AuthProvider";
+import { hasStaffAccess } from "@/lib/campus-access";
 import { useEffect, useState } from "react";
 import { BookOpen, ChevronDown, History, Link2, Type } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -38,6 +40,9 @@ export default function ResourceDetails({
   onSubjectChange,
   onVersionChange,
 }: Props) {
+  const { user } = useAuth();
+  const account = user?.id;
+  const staff = hasStaffAccess(user);
   const [versionsRequested, setVersionsRequested] = useState(false);
   const [versionRetry, setVersionRetry] = useState(0);
   const [versionResult, setVersionResult] = useState<{
@@ -46,15 +51,17 @@ export default function ResourceDetails({
   } | null>(null);
 
   useEffect(() => {
-    if (!versionsRequested || !subjectId) return;
+    if (!versionsRequested || !subjectId || !account) return;
     const controller = new AbortController();
 
     async function loadVersions() {
-      const { data, error } = await createClient()
+      let query = createClient()
         .from("resources")
         .select("id, title, resource_type")
         .eq("status", "ready")
-        .eq("subject_id", subjectId)
+        .eq("subject_id", subjectId);
+      if (!staff) query = query.eq("uploader_id", account!);
+      const { data, error } = await query
         .order("created_at", { ascending: false })
         .limit(25)
         .abortSignal(controller.signal);
@@ -70,7 +77,7 @@ export default function ResourceDetails({
     }
     void loadVersions();
     return () => controller.abort();
-  }, [subjectId, versionRetry, versionsRequested]);
+  }, [account, staff, subjectId, versionRetry, versionsRequested]);
 
   const versions =
     versionResult?.subjectId === subjectId ? versionResult.options : null;
@@ -97,15 +104,16 @@ export default function ResourceDetails({
             ? "Choose a subject or let Athenaeum detect it from the file."
             : "No subjects are listed yet. Athenaeum will try to detect the subject.";
   const versionHelp =
-    !subjectId
+    !account ? "Sign in to choose a previous upload."
+    : !subjectId
       ? "Choose a subject to find older resources."
       : !versions || versions.state === "loading"
       ? "Loading recent resources..."
       : versions.state === "error"
         ? "Older resources couldn't load."
         : versionChoices.length
-          ? "Showing up to 25 recent resources ready to replace."
-          : "No published resources are available for this subject.";
+          ? staff ? "Showing up to 25 published resources." : "Showing up to 25 of your published uploads."
+          : "No eligible previous uploads for this subject.";
 
   return (
     <section
@@ -212,7 +220,7 @@ export default function ResourceDetails({
             <div className={styles.help}>
               <p id="resource-version-help" role="status">
                 {selectedVersion
-                  ? "After processing, the library will mark this older resource as superseded."
+                  ? "When the new version is published, the older version stays available with a lower freshness score."
                   : versionHelp}
               </p>
               {versions?.state === "error" && (
