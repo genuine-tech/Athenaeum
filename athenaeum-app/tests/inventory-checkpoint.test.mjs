@@ -1,3 +1,4 @@
+import { synchronize } from "../scripts/inventory-sync.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -49,4 +50,47 @@ test("a second writer cannot enter, and failed cycles release their lock", async
   }), /interrupted/);
   await withWriter(path, () => saveCheckpoint(path, initial));
   assert.deepEqual(await readdir(dir), ["stock.inventory.json"]);
+});
+
+const csv = "accession,isbn,title,authors,category\n";
+const batch = (...ids) => csv + ids.map(id => id + ",0306406152,Title,Author,Science").join("\n");
+const review = (rows, action) => ({
+  state: "review", revision: "f".repeat(64),
+  entries: rows.map(({ accession, isbn }) => ({ accession, isbn, action })),
+});
+
+test("incomplete replacements stop after authorization and before writes", async () => {
+  const checkpoint = { scope, previous: initial, save: assert.fail };
+  const read = () => batch("PRIVATE-002", "NEW");
+  const rpc = (rows, revision) => {
+    assert.equal(revision, null);
+    return review(rows, "add");
+  };
+  for (const apply of [true, false]) {
+    const result = await synchronize({ read, rpc, checkpoint, apply });
+    assert.equal(result.state, "incomplete");
+    assert.equal(result.absentSincePrevious, 1);
+    assert.doesNotMatch(JSON.stringify(result), /PRIVATE/);
+  }
+  const denied = await synchronize({ read, rpc: () => ({ state: "forbidden" }), checkpoint, apply: true });
+  assert.deepEqual(denied, { state: "forbidden" });
+});
+
+test("recover a lost commit response only from a stable, verified replay", async () => {
+  const saved = [];
+  const checkpoint = { scope, previous: null, save: value => saved.push(value) };
+  const read = () => batch("ONE");
+  const rpc = (rows, revision) => revision ? {} : review(rows, "create");
+  await assert.rejects(synchronize({ read, rpc, checkpoint, apply: true }), /unconfirmed_write/);
+  const current = rows => review(rows, "skip");
+  const options = { read, rpc: current, checkpoint };
+  await synchronize(options);
+  const inputs = [read(), batch("TWO")];
+  const changed = await synchronize({ ...options, apply: true, read: () => inputs.shift() });
+  assert.equal(changed.state, "source_changed");
+  assert.deepEqual(saved, []);
+  assert.equal((await synchronize({ ...options, apply: true })).state, "current");
+  checkpoint.previous = saved[0];
+  await synchronize({ ...options, apply: true });
+  assert.deepEqual(saved, [snapshot(scope, ["ONE"])]);
 });
