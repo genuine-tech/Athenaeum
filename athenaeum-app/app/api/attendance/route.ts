@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
 export async function GET() {
   try {
@@ -86,29 +86,39 @@ export async function GET() {
 export async function POST(request: Request) {
   const supabase = createServiceClient();
   try {
-    const body = await request.json();
-    const { subject_id, lecture_date, slot_time, records, marked_by } = body;
+    const user = await requestUser(request, supabase);
+    if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+    const { data: profile, error: profileError } = await supabase.from('profiles')
+      .select('role').eq('id', user.id).maybeSingle();
+    if (profileError) throw profileError;
+    if (!profile || !['faculty', 'admin'].includes(profile.role))
+      return NextResponse.json({ error: 'Faculty access required.' }, { status: 403 });
 
-    // If records are provided, attempt to insert into Supabase
-    if (records && records.length > 0) {
-      await supabase.from('attendance_records').insert(
-        records.map((r: any) => ({
-          student_id: r.student_id,
-          subject_id: subject_id || null,
-          lecture_date: lecture_date || new Date().toISOString().slice(0, 10),
-          slot_time: slot_time || '09:00 - 10:00',
-          status: r.status || 'present',
-          marked_by: marked_by || null,
-        }))
-      );
+    const body = await request.json().catch(() => null);
+    const records = body?.records;
+    if (!Array.isArray(records) || !records.length || !body.subject_id ||
+        !records.every(row => typeof row?.student_id === 'string' && row.student_id.trim() &&
+          ['present', 'absent', 'late', 'excused'].includes(row.status ?? 'present'))) {
+      return NextResponse.json({ error: 'Choose a course and valid attendance marks.' }, { status: 400 });
     }
+    const { error } = await supabase.from('attendance_records').insert(
+      records.map(row => ({
+        student_id: row.student_id,
+        subject_id: body.subject_id,
+        lecture_date: body.lecture_date || undefined,
+        slot_time: body.slot_time || undefined,
+        status: row.status ?? 'present',
+        marked_by: user.id,
+      }))
+    );
+    if (error) throw error;
 
     return NextResponse.json({
       success: true,
-      message: `Roll-call attendance recorded successfully for ${records?.length || 0} students.`,
+      message: `Roll-call attendance recorded successfully for ${records.length} students.`,
       updatedAt: new Date().toISOString(),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Attendance submit error:', error);
     return NextResponse.json({ error: 'Failed to record attendance' }, { status: 500 });
   }
