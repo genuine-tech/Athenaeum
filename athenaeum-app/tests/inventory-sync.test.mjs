@@ -24,3 +24,29 @@ test("sync previews by default, fails closed and only commits a matching plan", 
   assert.equal((await synchronize({ read, rpc, apply: true })).state, "applied");
   assert.equal(writes, 1);
 });
+
+test("changed stock, malformed responses and lost replies never trigger blind retries", async () => {
+  for (const state of ["changed", "forbidden"]) {
+    let calls = 0;
+    const rpc = () => ++calls === 1 ? plan : { state };
+    assert.equal((await synchronize({ read, rpc, apply: true })).state, state);
+    assert.equal(calls, 2);
+  }
+  for (const invalid of [{ ...plan, revision: "" }, { ...plan, entries: [] },
+    { ...plan, entries: [{ accession: "other", action: "create" }] }]) {
+    await assert.rejects(synchronize({ read, rpc: () => invalid, apply: true }), /invalid_plan/);
+  }
+  const current = { ...plan, entries: [{ ...plan.entries[0], action: "skip" }] };
+  let calls = 0;
+  const rpc = () => [plan, {}, current][calls++];
+  await assert.rejects(synchronize({ read, rpc, apply: true }), /unconfirmed_write/);
+  assert.equal(calls, 2);
+  assert.equal((await synchronize({ read, rpc, apply: true })).state, "current");
+  assert.equal(calls, 3);
+});
+
+test("malformed deliveries never reach the database", async () => {
+  const result = await synchronize({ read: () => csv + "\nextra", rpc: assert.fail, apply: true });
+  assert.equal(result.state, "blocked");
+  assert.equal(result.issues[0].line, 3);
+});
