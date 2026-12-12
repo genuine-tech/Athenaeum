@@ -123,6 +123,31 @@ test("print inventory in PostgreSQL", async t => {
     assert.match(conflict.issues[0].problem, /Multiple/);
   });
 
+  await t.test("a full 200-row mixed batch preserves order and skips every row on replay", async () => {
+    const csv = ["accession,isbn,title,authors,category,course_code,call_no,rack"];
+    for (let n = 1; n <= 200; n++) {
+      const number = String(n).padStart(3, "0");
+      csv.push(n <= 100
+        ? number + ",0306406152,Example,Author,Physics,CS101,P-11,Rack A"
+        : number + ",9780262046305,Another title,Writer,Algorithms,CS101,A-12,Rack B");
+    }
+    const batch = validateInventoryCsv(csv.join("\n"));
+    assert.deepEqual(batch.issues, []);
+    const { entries, revision } = await apply(batch.inputs);
+    assert.deepEqual(entries.map(row => row.accession), batch.inputs.map(row => row.accession));
+    assert.equal(entries.filter(row => row.action === "skip").length, 3);
+    assert.equal(entries.filter(row => row.action === "add").length, 97);
+    assert.equal(entries.filter(row => row.action === "create").length, 100);
+    assert.deepEqual(await apply(batch.inputs, revision), { state: "applied", added: 197 });
+    const retry = await apply(batch.inputs);
+    assert.equal(retry.entries.length, 200);
+    assert.ok(retry.entries.every(row => row.action === "skip"));
+    assert.equal((await apply(batch.inputs, retry.revision)).added, 0);
+    const view = await snapshot();
+    assert.equal(view.catalog.find(row => row.isbn === "9780262046305").total, 100);
+    assert.equal(view.catalog.find(row => row.isbn === "9780306406157").available, 98);
+  });
+
   await t.test("a conflicting second copy rolls back the first copy and its brand new edition", async () => {
     const batch = ["NEW", "COLLISION"].map((accession, i) => ({
       ...inputs[0], line: i + 2, accession, isbn: "9791090636071", isbn10: null,
