@@ -1,3 +1,4 @@
+import { hasStaffAccess } from '@/lib/campus-access';
 import { NextResponse } from 'next/server';
 import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
@@ -88,10 +89,7 @@ export async function POST(request: Request) {
   try {
     const user = await requestUser(request, supabase);
     if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-    const { data: profile, error: profileError } = await supabase.from('profiles')
-      .select('role').eq('id', user.id).maybeSingle();
-    if (profileError) throw profileError;
-    if (!profile || !['faculty', 'admin'].includes(profile.role))
+    if (!hasStaffAccess(user))
       return NextResponse.json({ error: 'Faculty access required.' }, { status: 403 });
 
     const body = await request.json().catch(() => null);

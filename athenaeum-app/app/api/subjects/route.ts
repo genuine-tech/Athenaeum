@@ -1,3 +1,4 @@
+import { hasStaffAccess } from '@/lib/campus-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
@@ -36,14 +37,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Subject name is required' }, { status: 400 });
     }
 
-    // Verify faculty/admin role
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile || !['faculty', 'admin'].includes(profile.role)) {
+    if (!hasStaffAccess(user)) {
       return NextResponse.json({ error: 'Only faculty and admin can create subjects' }, { status: 403 });
     }
 
