@@ -4,7 +4,7 @@ import { createClient } from "./supabase/client";
 // Capture the expected account before starting work. A session change must
 // never turn a live request into a sample request or another student's write.
 export async function campusRequest(
-  path: "/api/library" | "/api/attendance" | "/api/placement" | "/api/erp" | "/api/profile/activity"
+  path: "/api/library" | "/api/library/inventory" | "/api/attendance" | "/api/placement" | "/api/erp" | "/api/profile/activity"
     | `/api/erp/${DocumentKind}${"" | "?download=1"}`,
   account: string | undefined,
   init: RequestInit = {},

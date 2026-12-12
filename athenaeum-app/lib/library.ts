@@ -24,6 +24,7 @@ export type LibrarySnapshot = {
   catalog: LibraryBook[];
   items: ShelfItem[];
   staff: boolean;
+  canImport: boolean;
 };
 
 export type LibraryAction =

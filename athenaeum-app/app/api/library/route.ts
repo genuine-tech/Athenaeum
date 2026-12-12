@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasStaffAccess } from "@/lib/campus-access";
+import { campusRole, hasStaffAccess } from "@/lib/campus-access";
 import { parseLibraryAction } from "@/lib/library";
 import { createServiceClient, requestUser } from "@/lib/supabase/server";
 
@@ -19,7 +19,10 @@ export async function GET(request: Request) {
     const { data, error } = await db.rpc("library_snapshot", { p_reader: user.id });
     if (error || !Array.isArray(data?.catalog) || !Array.isArray(data.items) || !data.today)
       return unavailable();
-    return reply({ catalog: data.catalog, items: data.items, today: data.today, staff: hasStaffAccess(user) });
+    return reply({
+      catalog: data.catalog, items: data.items, today: data.today,
+      staff: hasStaffAccess(user), canImport: campusRole(user) === "admin",
+    });
   } catch {
     return unavailable();
   }
