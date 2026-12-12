@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -16,9 +16,9 @@ export function receipt(mode, event, started) {
   return result;
 }
 
-export async function publish(directory, result) {
+export async function publish(directory, result, filename = result.mode) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
-  const target = join(directory, result.mode + ".json");
+  const target = join(directory, filename + ".json");
   const temp = target + "." + randomUUID();
   try {
     await writeFile(temp, JSON.stringify(result) + "\n", { flag: "wx", mode: 0o600 });
@@ -26,4 +26,11 @@ export async function publish(directory, result) {
   } finally {
     await unlink(temp).catch(() => {});
   }
+}
+
+// Only the scheduler publishes this pointer. A later audit must not be
+// mistaken for an older apply job after the installed mode changes.
+export function publishLatest(directory, result, database) {
+  const project = database ? createHash("sha256").update(database).digest("hex") : null;
+  return publish(directory, { ...result, project }, "latest");
 }

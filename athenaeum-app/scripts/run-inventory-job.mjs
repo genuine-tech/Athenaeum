@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { auditCatalog } from "./inventory-audit.mjs";
 import { checkSchedule, jobOptions } from "./inventory-job.mjs";
-import { receipt, publish } from "./inventory-receipt.mjs";
+import { receipt, publish, publishLatest } from "./inventory-receipt.mjs";
 
 const started = new Date().toISOString();
 const manual = process.argv[2] === "--manual";
@@ -45,6 +45,7 @@ if (args[0] === "--check") {
   console.log(JSON.stringify(result));
   if (!result.ok) process.exitCode = 1;
   try {
+    if (!manual) await publishLatest(".inventory-schedule", result, process.env.NEXT_PUBLIC_SUPABASE_URL);
     await publish(manual ? ".inventory-schedule/manual" : ".inventory-schedule", result);
   } catch {
     console.error("receipt_unavailable");
