@@ -6,6 +6,7 @@ import {
   copyNumbersCsv, displayIssue, emptyDraft, inventoryTotals,
   type StockDraft, type StockIssue, type StockPlan,
 } from "@/lib/inventory";
+import InventoryJobStatus from "./InventoryStatus";
 import InventoryEntry from "./InventoryEntry";
 import InventoryReview from "./InventoryReview";
 import base from "./library.module.css";
@@ -25,6 +26,7 @@ type Step =
 const entry: Step = { kind: "entry", issues: [] };
 
 export default function LibraryInventory({ account, catalog, refresh }: Props) {
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<StockDraft>(emptyDraft);
   const [step, setStep] = useState<Step>(entry);
   const [busy, setBusy] = useState(false);
@@ -92,7 +94,7 @@ export default function LibraryInventory({ account, catalog, refresh }: Props) {
   }
 
   return (
-    <details className={base.loans}>
+    <details className={base.loans} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className={base.loanSummary}>
         <PackagePlus aria-hidden="true" /> Print inventory
         <span className={s.count}>{total} {total === 1 ? "copy" : "copies"}</span>
@@ -104,6 +106,7 @@ export default function LibraryInventory({ account, catalog, refresh }: Props) {
         </div>
         {step.kind === "entry" && (
           <>
+            {open && <InventoryJobStatus key={account} account={account} />}
             {step.issues.length > 0 && (
               <div className={s.problems} role="alert">
                 <h4><TriangleAlert aria-hidden="true" size={17} /> Inventory needs review</h4>
