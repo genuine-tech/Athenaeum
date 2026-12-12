@@ -14,6 +14,7 @@ export default function AuthPage() {
       <aside className={s.art} aria-hidden="true">
         <Image
           src="/athenaeum.webp"
+          loading="eager"
           width={1254}
           height={1254}
           alt=""
