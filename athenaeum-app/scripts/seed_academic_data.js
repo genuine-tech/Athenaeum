@@ -7,8 +7,8 @@
  * - Pre-cached study aids (quiz, flashcards, summary)
  */
 
-const { createClient } = require('@supabase/supabase-js');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+import { createClient } from '@supabase/supabase-js';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -22,7 +22,7 @@ if (!supabaseUrl || !supabaseKey) {
 const supabase = createClient(supabaseUrl, supabaseKey);
 const genAI = new GoogleGenerativeAI(geminiKey || '');
 
-// Helper to embed with fallback
+// A missing vector keeps the passage readable without distorting semantic rankings.
 async function getEmbedding(text) {
   try {
     const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' });
@@ -30,12 +30,12 @@ async function getEmbedding(text) {
       content: { parts: [{ text: text.slice(0, 2000) }] },
       outputDimensionality: 768,
     });
-    return res.embedding.values;
-  } catch (err) {
-    console.warn('Gemini embedding failed or rate-limited, generating normalized vector placeholder:', err.message);
-    const vec = new Array(768).fill(0).map(() => (Math.random() - 0.5) * 0.1);
-    const mag = Math.sqrt(vec.reduce((sum, v) => sum + v * v, 0));
-    return vec.map(v => v / mag);
+    const values = res.embedding.values;
+    if (values.length !== 768 || !values.every(Number.isFinite)) throw Error();
+    return values;
+  } catch {
+    console.warn('Gemini embedding unavailable. Keeping this passage for text search only.');
+    return null;
   }
 }
 
@@ -630,6 +630,7 @@ async function seed() {
 
     // Seed chunks & embeddings
     if (item.chunks && item.chunks.length > 0) {
+      let indexed = 0;
       for (let cIdx = 0; cIdx < item.chunks.length; cIdx++) {
         const chunkText = item.chunks[cIdx];
         const embedding = await getEmbedding(chunkText);
@@ -643,11 +644,12 @@ async function seed() {
             embedding: embedding,
           });
 
+        if (!chunkErr && embedding) indexed++;
         if (chunkErr) {
           console.error(`   ⚠️ Chunk ${cIdx} insert error:`, chunkErr.message);
         }
       }
-      console.log(`   ✅ Inserted ${item.chunks.length} chunks with 768-dim embeddings.`);
+      console.log(`   Indexed ${indexed} of ${item.chunks.length} passages with Gemini.`);
     }
 
     // Seed pre-generated study aids if present
