@@ -348,7 +348,7 @@ export default function FacultyRollCall({
                   <strong>{unmarked}</strong> unmarked
                 </p>
                 <p>
-                  {ready
+                  {saved.has(key) ? "Export a copy of this saved register." : ready
                     ? "Export includes the entire roster. Unsaved changes are lost on reload."
                     : "Choose a course, date and time slot to export."}
                 </p>
@@ -366,7 +366,7 @@ export default function FacultyRollCall({
                 {saved.has(key) ? "Saved" : saving ? "Saving…" : "Save attendance"}
               </button>
               <p role="status">
-                {saved.has(key) ? `Attendance saved for ${marked} students.` : failure?.key === key ? failure.message : ""}
+                {saved.has(key) ? `Attendance saved for ${marked} ${marked === 1 ? "student" : "students"}.` : failure?.key === key ? failure.message : ""}
               </p>
             </footer>
           </>
