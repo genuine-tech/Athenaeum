@@ -1,0 +1,37 @@
+[
+  {
+    "title": "Open Data Structures",
+    "authors": "Pat Morin",
+    "category": "Data structures",
+    "course_code": "DS101",
+    "read_url": "https://opendatastructures.org/"
+  },
+  {
+    "title": "Operating Systems: Three Easy Pieces",
+    "authors": "Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau",
+    "category": "Systems",
+    "course_code": "OS202",
+    "read_url": "https://pages.cs.wisc.edu/~remzi/OSTEP/"
+  },
+  {
+    "title": "An Introduction to Computer Networks",
+    "authors": "Peter L. Dordal",
+    "category": "Networks",
+    "course_code": "CN301",
+    "read_url": "https://intronetworks.cs.luc.edu/"
+  },
+  {
+    "title": "Database Design – 2nd Edition",
+    "authors": "Adrienne Watt",
+    "category": "Databases",
+    "course_code": "DBMS201",
+    "read_url": "https://opentextbc.ca/dbdesign01/"
+  },
+  {
+    "title": "An Introduction to Statistical Learning",
+    "authors": "Gareth James, Daniela Witten, Trevor Hastie and Robert Tibshirani",
+    "category": "Machine learning",
+    "course_code": "ML401",
+    "read_url": "https://www.statlearning.com/"
+  }
+]
