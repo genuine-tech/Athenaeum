@@ -109,14 +109,11 @@ export default function ModerationPage() {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              Faculty Moderation Queue
-              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                Institutional Governance
-              </span>
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
+              Faculty moderation
             </h1>
-            <p className="text-xs text-slate-400">
-              Review and approve student submissions before publishing to the institutional knowledge vault
+            <p className="text-sm text-[var(--muted)]">
+              Review submissions for the Resource Vault.
             </p>
           </div>
         </div>
@@ -153,38 +150,41 @@ export default function ModerationPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center p-1 rounded-2xl bg-slate-900/80 border border-white/10 w-fit max-w-full flex-wrap">
+      <div role="group" aria-label="Filter moderation queue" className="flex items-center p-1 rounded-2xl bg-[var(--panel)] border border-[var(--line)] w-fit max-w-full flex-wrap">
         <button
+          aria-pressed={activeTab === 'pending'}
           onClick={() => setActiveTab('pending')}
-          className={`px-4 py-2 text-xs font-medium rounded-xl transition-all flex items-center gap-1.5 ${
+          className={`min-h-11 px-3 py-2 text-sm font-medium rounded-xl motion-safe:transition-colors flex items-center gap-1.5 ${
             activeTab === 'pending'
-              ? 'bg-orange-600 text-white font-bold shadow-md shadow-orange-600/30'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[var(--action)] text-[var(--action-ink)] font-bold'
+              : 'text-[var(--muted)] hover:text-[var(--ink)]'
           }`}
         >
           <Clock className="w-3.5 h-3.5" />
-          <span>Pending Student Uploads</span>
+          <span>Pending</span>
         </button>
         <button
+          aria-pressed={activeTab === 'review'}
           onClick={() => setActiveTab('review')}
-          className={`px-4 py-2 text-xs font-medium rounded-xl transition-all flex items-center gap-1.5 ${
+          className={`min-h-11 px-3 py-2 text-sm font-medium rounded-xl motion-safe:transition-colors flex items-center gap-1.5 ${
             activeTab === 'review'
-              ? 'bg-orange-600 text-white font-bold shadow-md shadow-orange-600/30'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[var(--action)] text-[var(--action-ink)] font-bold'
+              : 'text-[var(--muted)] hover:text-[var(--ink)]'
           }`}
         >
           <AlertTriangle className="w-3.5 h-3.5" />
-          <span>Needs AI Review</span>
+          <span>Needs review</span>
         </button>
         <button
+          aria-pressed={activeTab === 'all'}
           onClick={() => setActiveTab('all')}
-          className={`px-4 py-2 text-xs font-medium rounded-xl transition-all ${
+          className={`min-h-11 px-3 py-2 text-sm font-medium rounded-xl motion-safe:transition-colors ${
             activeTab === 'all'
-              ? 'bg-orange-600 text-white font-bold shadow-md shadow-orange-600/30'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[var(--action)] text-[var(--action-ink)] font-bold'
+              : 'text-[var(--muted)] hover:text-[var(--ink)]'
           }`}
         >
-          All Resources
+          All resources
         </button>
       </div>
 
@@ -193,7 +193,7 @@ export default function ModerationPage() {
       <div className="glass-panel overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 text-orange-400 animate-spin mb-2" />
+            <Loader2 className="w-8 h-8 text-orange-400 motion-safe:animate-spin mb-2" />
             <span className="text-xs font-mono text-slate-400">Loading moderation records...</span>
           </div>
         ) : !result?.rows ? (
@@ -201,8 +201,8 @@ export default function ModerationPage() {
         ) : resources.length === 0 ? (
           <div className="text-center py-20 px-6">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-3 opacity-80" />
-            <h3 className="text-base font-bold text-white mb-1">No resources in this view</h3>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            <h3 className="text-base font-bold text-[var(--ink)] mb-1">No resources in this view</h3>
+            <p className="text-sm text-[var(--muted)] max-w-sm mx-auto">
               Choose another view or refresh to check for new submissions.
             </p>
           </div>
@@ -223,7 +223,7 @@ export default function ModerationPage() {
                 {resources.map((res) => (
                   <tr key={res.id} className="hover:bg-white/[0.02] transition-colors">
                     <td className="p-4 pl-6">
-                      <div className="font-semibold text-white max-w-xs truncate">
+                      <div className="font-semibold text-[var(--ink)] max-w-xs truncate">
                         {res.title}
                       </div>
                       <div className="flex items-center gap-2 mt-1">
@@ -283,7 +283,8 @@ export default function ModerationPage() {
                       <div className="flex items-center justify-end gap-2">
                         <Link
                           href={`/resources/${res.id}`}
-                          className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-white/10 hover:border-orange-500/30 transition-all"
+                          className="p-3 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-white/10 hover:border-orange-500/30 motion-safe:transition-colors"
+                          aria-label={`Inspect ${res.title}`}
                           title="Inspect resource"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -292,7 +293,7 @@ export default function ModerationPage() {
                         <button
                           disabled={!canReview || !!actionLoading}
                           onClick={() => handleDecision(res.id, 'approve')}
-                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1 transition-all disabled:opacity-50"
+                          className="min-h-11 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" /> Approve
                         </button>
@@ -300,7 +301,7 @@ export default function ModerationPage() {
                         <button
                           disabled={!canReview || !!actionLoading}
                           onClick={() => handleDecision(res.id, 'reject')}
-                          className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 transition-all disabled:opacity-50"
+                          className="min-h-11 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
                         >
                           <XCircle className="w-3.5 h-3.5" /> Reject
                         </button>
