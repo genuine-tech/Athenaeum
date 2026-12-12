@@ -148,3 +148,36 @@ export function validateInventoryCsv(text: string) {
   issues.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
   return { inputs: issues.length ? [] : inputs, issues };
 }
+
+type BodyResult = { text: string } | { error: string; status: number };
+
+// Count the stream as well as the advertised size. A length header can be
+// missing, and a spreadsheet may be encoded as UTF-16 or contain split UTF-8.
+export async function readInventoryBody(request: Request): Promise<BodyResult> {
+  const media = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (media !== "text/csv") return { error: "Choose a CSV file.", status: 415 };
+  const oversized = { error: "Choose a CSV file up to 256 KB.", status: 413 };
+  if (Number(request.headers.get("content-length")) > maxInventoryBytes) return oversized;
+  const reader = request.body?.getReader();
+  if (!reader) return { error: "An inventory file is required.", status: 400 };
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "";
+  let bytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maxInventoryBytes) {
+        await reader.cancel();
+        return oversized;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return { text: text + decoder.decode() };
+  } catch {
+    return { error: "Couldn’t read the file. Save it as UTF-8 CSV and try again.", status: 400 };
+  } finally {
+    reader.releaseLock();
+  }
+}

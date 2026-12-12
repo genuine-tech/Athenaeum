@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readInventoryCsv, validateInventoryCsv } from "../lib/inventory-csv.ts";
+import { readInventoryBody, readInventoryCsv, validateInventoryCsv } from "../lib/inventory-csv.ts";
 
 test("spreadsheet CSV retains leading zeroes, quoted authors, Unicode and file line numbers", () => {
   const csv = '\uFEFFISBN, AccessION, authors,title\r\n\r\n9780262046305,0012,"A, B","A ""quoted"" title – हिन्दी"\r\n';
@@ -57,4 +57,23 @@ test("existing title imports accept only copy numbers and real UUID syntax", () 
   for (const row of ["bad,X,", id + ",, ", id + ",X,New title", id + "," + "X".repeat(81) + ",", id + ',"A\nB",']) {
     assert.deepEqual(validateInventoryCsv("book_id,accession,title\n" + row).inputs, []);
   }
+});
+
+test("request body reader enforces the byte ceiling even without a reliable length header", async () => {
+  const request = (parts, headers = {}) => new Request("http://localhost/api/library/inventory", {
+    method: "POST", duplex: "half", headers: { "Content-Type": "text/csv; charset=utf-8", ...headers },
+    body: new ReadableStream({ start(controller) {
+      for (const part of parts) controller.enqueue(part);
+      controller.close();
+    } }),
+  });
+  const source = new TextEncoder().encode("資料");
+  const result = await readInventoryBody(request([source.slice(0, 2), source.slice(2)]));
+  assert.deepEqual(result, { text: "資料" });
+  assert.equal((await readInventoryBody(request([source.slice(0, 2)]))).status, 400);
+  assert.equal((await readInventoryBody(request([source], { "Content-Type": "application/json" }))).status, 415);
+  assert.equal((await readInventoryBody(request([source], { "Content-Length": "500000" }))).status, 413);
+  const limit = new Uint8Array(256 * 1024);
+  assert.equal((await readInventoryBody(request([limit, source], { "Content-Length": "1" }))).status, 413);
+  assert.equal((await readInventoryBody(request([limit, source]))).status, 413);
 });
