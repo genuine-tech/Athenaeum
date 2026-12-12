@@ -37,7 +37,7 @@ export async function POST(
       .eq('id', id)
       .in('status', decision === 'archive' ? ['ready'] : ['pending_approval', 'needs_review']);
     if (!staff) update = update.eq('uploader_id', userId);
-    const { data, error } = await update.select('id').maybeSingle();
+    const { data, error } = await update.select('id,subject_id,supersedes_resource_id').maybeSingle();
 
     if (error) {
       console.error('Approve error:', error);
@@ -46,6 +46,14 @@ export async function POST(
 
     if (!data) {
       return NextResponse.json({ error: 'This action is no longer available. Refresh the resource.' }, { status: 409 });
+    }
+    if (decision === 'approve' && data.supersedes_resource_id && data.subject_id) {
+      const { error: versionError } = await supabase.from('resources')
+        .update({ freshness_score: 0.3 })
+        .eq('id', data.supersedes_resource_id)
+        .eq('subject_id', data.subject_id)
+        .eq('status', 'ready');
+      if (versionError) console.error('Previous edition freshness update failed', versionError.code);
     }
     return NextResponse.json({ status: newStatus });
   } catch (error) {
