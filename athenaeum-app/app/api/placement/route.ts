@@ -1,3 +1,5 @@
+import { createServiceClient, requestUser } from '@/lib/supabase/server';
+import { hasStaffAccess } from '@/lib/campus-access';
 import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
@@ -29,8 +31,75 @@ const samplePrepGuide: PrepGuide = {
   ],
 };
 
-export async function GET() {
+const stages = new Map([
+  ['applied', ['Application submitted', 'Awaiting campus review']],
+  ['shortlisted_oa', ['Shortlisted', 'Prepare for the online assessment']],
+  ['interview_round_1', ['First interview', 'Check your interview schedule']],
+  ['hr_round', ['HR round', 'Prepare for the HR interview']],
+  ['selected', ['Selected', 'Contact the placement office for offer details']],
+  ['rejected', ['Not selected', 'Explore other open drives']],
+]);
+
+type Application = { drive_id: string; applied_at: string; status: string };
+type Opening = { company_name: string; role: string };
+
+function applicationDetails(row: Application, drive: Opening) {
+  const [status_label, next_step] = stages.get(row.status) ?? ['Under review', 'Check back for updates'];
+  return { ...row, company_name: drive.company_name, role: drive.role, status_label, next_step };
+}
+
+async function livePlacement(request: Request) {
+  const db = createServiceClient();
+  const user = await requestUser(request, db);
+  if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+  const [drives, applications] = await Promise.all([
+    db.from('placement_drives').select('id,company_name,role,employment_type,ctc,location,deadline,min_cgpa,eligible_branches,status,job_description,eligibility_criteria').order('deadline'),
+    db.from('placement_applications').select('drive_id,applied_at,status').eq('student_id', user.id).order('applied_at', { ascending: false }),
+  ]);
+  if (drives.error || applications.error) throw Error('Placement lookup failed');
+  const byId = new Map(drives.data.map(drive => [drive.id, drive]));
+  return NextResponse.json({
+    isDemo: false, canApply: !hasStaffAccess(user),
+    drives: drives.data.map(drive => ({
+      ...drive, rounds: [], eligible_branches: drive.eligible_branches ?? [],
+      employment_type: drive.employment_type ?? 'unspecified',
+      job_description: drive.job_description ?? '', status: drive.status === 'completed' ? 'closed' : drive.status,
+    })),
+    applications: applications.data.map(row => applicationDetails(row,
+      byId.get(row.drive_id) ?? { company_name: 'Past drive', role: 'Role unavailable' })),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+async function applyToDrive(request: Request, id: unknown) {
+  const db = createServiceClient();
+  const user = await requestUser(request, db);
+  if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+  if (hasStaffAccess(user)) return NextResponse.json({ error: 'Student account required.' }, { status: 403 });
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) {
+    return NextResponse.json({ error: 'Choose a drive.' }, { status: 400 });
+  }
+
+  const { data: drive, error } = await db.from('placement_drives')
+    .select('company_name,role,status,deadline').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!drive || !['open', 'closing_soon'].includes(drive.status) || !(Date.parse(drive.deadline) > Date.now())) {
+    return NextResponse.json({ error: 'This drive is no longer open.' }, { status: 409 });
+  }
+
+  // Recover the original receipt on a retry, including any recruiter updates.
+  const fields = 'drive_id,applied_at,status';
+  const result = await db.from('placement_applications').insert({ drive_id: id, student_id: user.id })
+    .select(fields).single();
+  const receipt = result.error?.code === '23505'
+    ? await db.from('placement_applications').select(fields).eq('drive_id', id).eq('student_id', user.id).single()
+    : result;
+  if (receipt.error || !receipt.data) throw Error('Unable to confirm application');
+  return NextResponse.json({ isDemo: false, application: applicationDetails(receipt.data, drive) });
+}
+
+export async function GET(request: Request) {
   try {
+    if (request.headers.has('authorization')) return await livePlacement(request);
     const sampleDrives = [
       {
         id: 'drive-1',
@@ -162,7 +231,10 @@ export async function POST(request: Request) {
 
     // Action 1: Apply to drive
     if (action === 'apply') {
+      if (request.headers.has('authorization')) return await applyToDrive(request, body.drive_id);
+      if (body.demo !== true) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
       return NextResponse.json({
+        isDemo: true,
         success: true,
         message: `Demo application recorded for ${company_name || 'the drive'}.`,
         application_id: 'app-' + Date.now(),
