@@ -224,25 +224,28 @@ export default function KineticGrid() {
     [getWarpedPoint]
   );
 
-  const animate = useCallback(
-    (now: number) => {
-      const m = mouseRef.current;
-      const t = targetMouseRef.current;
-      m.x = lerpN(m.x, t.x, LERP_SPEED);
-      m.y = lerpN(m.y, t.y, LERP_SPEED);
-      draw(now);
-      rafRef.current = requestAnimationFrame(animate);
-    },
-    [draw]
-  );
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Check for reduced motion
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function animate(now: number) {
+      const mouse = mouseRef.current;
+      const target = targetMouseRef.current;
+      mouse.x = lerpN(mouse.x, target.x, LERP_SPEED);
+      mouse.y = lerpN(mouse.y, target.y, LERP_SPEED);
+      draw(now);
+      rafRef.current = requestAnimationFrame(animate);
+    }
+    function syncAnimation() {
+      cancelAnimationFrame(rafRef.current);
+      if (motion.matches || document.hidden) {
+        ripplesRef.current = [];
+        canvasRef.current?.getContext('2d')?.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      } else {
+        rafRef.current = requestAnimationFrame(animate);
+      }
+    }
 
     const setSize = () => {
       const w = window.innerWidth;
@@ -263,6 +266,7 @@ export default function KineticGrid() {
     };
 
     const onClick = (e: MouseEvent) => {
+      if (motion.matches || document.hidden) return;
       ripplesRef.current.push({
         x: e.clientX,
         y: e.clientY,
@@ -274,15 +278,19 @@ export default function KineticGrid() {
 
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('click', onClick);
-    rafRef.current = requestAnimationFrame(animate);
+    document.addEventListener('visibilitychange', syncAnimation);
+    motion.addEventListener('change', syncAnimation);
+    syncAnimation();
 
     return () => {
+      document.removeEventListener('visibilitychange', syncAnimation);
+      motion.removeEventListener('change', syncAnimation);
       window.removeEventListener('resize', setSize);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('click', onClick);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [animate]);
+  }, [draw]);
 
   return (
     <canvas
