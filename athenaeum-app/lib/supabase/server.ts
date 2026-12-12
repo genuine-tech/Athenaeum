@@ -16,10 +16,15 @@ export function createServiceClient() {
 }
 
 // Server-side Supabase client using anon key (for user-scoped RLS operations)
-export function createServerClient() {
+export function createServerClient(request: Request) {
+  const authorization = request.headers.get('authorization');
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: authorization ? { Authorization: authorization } : {} },
+    }
   );
 }
 

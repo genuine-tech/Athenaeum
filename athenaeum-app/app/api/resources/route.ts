@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { createServerClient } from '@/lib/supabase/server';
 
 // F-04: Browse & Filter — List/filter resources
 export async function GET(request: NextRequest) {
-  const supabase = createServiceClient();
+  const supabase = createServerClient(request);
   const { searchParams } = new URL(request.url);
   
   const subjectId = searchParams.get('subject_id');
@@ -21,19 +21,12 @@ export async function GET(request: NextRequest) {
         *,
         subjects(id, name, code),
         profiles!uploader_id(id, full_name, role)
-      `)
+      `, { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
-    // Status filter — default to showing all uploaded content so nothing is hidden from Vault
-    if (status === 'all') {
-      // No status filter (for admin views)
-    } else if (status) {
-      query = query.eq('status', status);
-    } else {
-      // By default, show ready, pending_approval, needs_review, and processing
-      query = query.in('status', ['ready', 'pending_approval', 'needs_review', 'processing']);
-    }
+    // Explicit filters can only narrow the rows allowed by the caller's RLS policy.
+    if (status !== 'all') query = query.eq('status', status || 'ready');
 
     if (subjectId) {
       query = query.eq('subject_id', subjectId);
@@ -55,7 +48,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch resources' }, { status: 500 });
     }
 
-    return NextResponse.json({ resources: data || [], total: count });
+    return NextResponse.json({ resources: data || [], total: count }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Resources error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

@@ -1,6 +1,6 @@
 import { hasStaffAccess } from '@/lib/campus-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceClient, requestUser } from '@/lib/supabase/server';
+import { createServerClient, createServiceClient, requestUser } from '@/lib/supabase/server';
 
 // GET /api/resources/[id] - Fetch single resource details
 export async function GET(
@@ -8,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const supabase = createServiceClient();
+  const supabase = createServerClient(request);
 
   try {
     const { data: resource, error } = await supabase
@@ -25,7 +25,7 @@ export async function GET(
       return NextResponse.json({ error: 'Resource not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ resource });
+    return NextResponse.json({ resource }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err) {
     console.error('Resource fetch error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
