@@ -7,6 +7,7 @@ import { campusRequest } from "@/lib/campus-request";
 import { Loader2 } from "lucide-react";
 import { CampusWorkspace, useCampusSection } from "./CampusNavigation";
 import styles from "./campus.module.css";
+import LibraryAccount from "./LibraryAccount";
 import DigitalLibrary, {
   useLibrarySession,
   type LibraryRecords,
@@ -92,7 +93,9 @@ function Records({ account }: { account?: string }) {
       noticeCount={data?.notices.length}
       headingRef={sectionHeading}
     >
-      {documentKind && account ? (
+      {activeTab === "library" && account ? (
+        <LibraryAccount account={account} />
+      ) : documentKind && account ? (
         <IssuedDocument key={documentKind} kind={documentKind} account={account} />
       ) : loading ? (
         <div className={`glass-panel ${styles.state}`} role="status">
@@ -115,13 +118,6 @@ function Records({ account }: { account?: string }) {
           >
             Retry
           </button>
-        </div>
-      ) : !data.isDemo && activeTab === "library" ? (
-        <div className={styles.state}>
-          <div>
-            <strong>Library accounts aren’t connected yet</strong>
-            <p>Use your university portal for this service. No transactions can be made here.</p>
-          </div>
         </div>
       ) : activeTab === "timetable" && !data.isDemo && !data.hasCohort ? (
         <div className={styles.state}>
