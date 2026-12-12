@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { campusRequest } from "@/lib/campus-request";
 import type { LibraryAction, LibrarySnapshot } from "@/lib/library";
@@ -5,6 +6,8 @@ import LibraryCatalog from "./LibraryCatalog";
 import LibraryDesk from "./LibraryDesk";
 import ReaderShelf from "./ReaderShelf";
 import s from "./library.module.css";
+
+const LibraryInventory = dynamic(() => import("./LibraryInventory"));
 
 const messages = new Map([
   ["held", "Hold placed. Collect your copy within 24 hours."],
@@ -21,7 +24,8 @@ export default function LibraryAccount({ account }: { account: string }) {
   const active = useRef<AbortController | null>(null);
   const feedback = useRef<HTMLDivElement>(null);
 
-  const sync = useCallback(async (action?: LibraryAction) => {
+  const inventoryRefresh = useRef(false);
+  const sync = useCallback(async function synchronize(action?: LibraryAction) {
     if (active.current) return false;
     const controller = new AbortController();
     active.current = controller;
@@ -65,6 +69,11 @@ export default function LibraryAccount({ account }: { account: string }) {
         setBusy(false);
         setNotice(text ? { text, error: !confirmed || !loaded } : null);
         if (action) feedback.current?.focus();
+        // A save can finish while a visibility change is refreshing older data.
+        if (inventoryRefresh.current) {
+          inventoryRefresh.current = false;
+          void synchronize();
+        }
       }
     }
     return confirmed;
@@ -105,6 +114,12 @@ export default function LibraryAccount({ account }: { account: string }) {
         <>
           <ReaderShelf data={data} busy={busy} perform={sync} refresh={() => void sync()} />
           {data.staff && <LibraryDesk busy={busy} perform={sync} />}
+          {data.canImport && (
+            <LibraryInventory account={account} catalog={data.catalog} refresh={() => {
+              if (active.current) inventoryRefresh.current = true;
+              else void sync();
+            }} />
+          )}
           <LibraryCatalog data={data} busy={busy} perform={sync} />
         </>
       )}

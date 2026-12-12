@@ -210,3 +210,35 @@
   .totals div + div { border-inline-start: none; border-top: 1px solid var(--line); }
   .totals dd { font-size: 22px; }
 }
+
+.panel {
+  min-width: 0;
+  padding: 18px clamp(12px, 2.5vw, 20px);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 24px;
+  font-size: 14px;
+  border-radius: 0 0 15px 15px;
+}
+.panel button { cursor: pointer; }
+.panel button:disabled { cursor: default; opacity: .65; }
+.panel :is(input, textarea, button, select, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.problems {
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--line));
+  background: color-mix(in srgb, var(--danger) 5%, var(--panel));
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+.problems h4 { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--danger); }
+.problems ul { margin-top: 6px; padding-inline-end: 6px; max-height: 160px; overflow-y: auto; font-size: 13px; }
+.problems li + li { margin-top: 6px; }
+.receipt { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.receipt > svg { color: var(--accent); }
+.receipt > div { flex: 1 1 160px; }
+.receipt h4 { font-size: 17px; font-weight: 700; }
+.receipt p { margin-top: 3px; color: var(--muted); font-size: 13px; }
