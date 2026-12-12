@@ -138,6 +138,9 @@ export default function HallTicket({
 
   return (
     <div className={styles.hallTicket}>
+      <Link className={styles.signIn} href="/auth?next=hall-ticket">
+        <Ticket aria-hidden="true" /> Sign in to check your hall ticket
+      </Link>
       <div className={styles.actions}>
         <button
           type="button"
@@ -149,14 +152,14 @@ export default function HallTicket({
             )
           }
         >
-          <Download aria-hidden="true" /> Download text
+          <Download aria-hidden="true" /> Sample text
         </button>
         <button
           type="button"
-          className={styles.primary}
+          className={styles.secondary}
           onClick={() => window.print()}
         >
-          <Printer aria-hidden="true" /> Print or save as PDF
+          <Printer aria-hidden="true" /> Print sample
         </button>
       </div>
       <article className={styles.ticket} aria-labelledby="exam-ticket-title">
@@ -171,9 +174,6 @@ export default function HallTicket({
             <p className={styles.sessionName}>{record.sessionName}</p>
           )}
           <p className={styles.notice}>{sampleNotice}</p>
-          <Link className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4 print:hidden" href="/auth?next=hall-ticket">
-            Sign in to check your hall ticket
-          </Link>
         </header>
 
         <dl className={styles.venue}>

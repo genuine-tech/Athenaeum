@@ -11,6 +11,7 @@
   margin-bottom: 12px;
 }
 
+.signIn,
 .actions button {
   display: inline-flex;
   justify-content: center;
@@ -24,18 +25,20 @@
   cursor: pointer;
 }
 
+.signIn svg,
 .actions svg {
   width: 15px;
   height: 15px;
   flex: none;
 }
 
-.primary {
+.signIn {
+  margin-bottom: 12px;
   background: var(--action);
   color: var(--action-ink);
 }
 
-.primary:hover {
+.signIn:hover {
   filter: brightness(1.07);
 }
 
@@ -307,6 +310,8 @@
 }
 
 @container (max-width: 450px) {
+  .signIn { width: 100%; }
+
   .actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
