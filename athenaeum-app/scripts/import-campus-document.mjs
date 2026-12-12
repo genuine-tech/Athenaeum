@@ -4,7 +4,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
-import { campusDate, checkDocumentPdf, documentKind, documents, documentLimit, documentPath, validDocumentDate } from "../lib/campus-document.ts";
+import { campusDate, checkDocumentPdf, documentKind, documents, documentLimit, documentPath, documentStatus, validDocumentDate } from "../lib/campus-document.ts";
 
 async function externalFile(filename, maxSize) {
   const path = await realpath(filename);
@@ -52,8 +52,12 @@ async function importDocument() {
     ? await files.update(path, bytes, options)
     : await files.upload(path, bytes, { ...options, upsert: false });
   if (saved.error) return "Import failed. Check storage and whether a document already exists.";
-  const copy = await files.download(path);
-  if (copy.error || createHash("sha256").update(new Uint8Array(await copy.data.arrayBuffer())).digest("hex") !== digest) {
+  const [copy, info] = await Promise.all([files.download(path), files.info(path)]);
+  const stored = !info.error && documentStatus(info.data);
+  if (!stored || stored.state !== "ready" || stored.bytes !== bytes.length ||
+      stored.revision !== options.metadata.revision || stored.expiry !== record.expiry ||
+      info.data.metadata?.digest !== digest || copy.error ||
+      createHash("sha256").update(new Uint8Array(await copy.data.arrayBuffer())).digest("hex") !== digest) {
     return "File written but could not be verified. Check storage before retrying.";
   }
   console.log("Document imported and verified.");
