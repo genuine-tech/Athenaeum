@@ -74,3 +74,20 @@
   .cover { transition: transform .2s ease; }
   .title:focus-within .cover, .title:hover .cover { transform: translateY(-2px) rotate(-2deg); }
 }
+
+.shelfTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 15px clamp(12px, 2.5vw, 20px);
+}
+
+.shelfTop h3 { font-size: 17px; font-weight: 700; }
+.shelfTop h3 span { color: var(--accent); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.shelfTop p { font-size: 13px; margin-top: 2px; color: var(--muted); }
+
+.reference { font-size: 13px; }
+.reference summary { cursor: pointer; color: var(--accent); padding-block: 10px; width: fit-content; }
+.reference code { display: block; margin-bottom: 8px; user-select: all; overflow-wrap: anywhere; }
