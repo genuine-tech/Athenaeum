@@ -1,5 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { ChevronDown, Download, Search, UserRoundCheck } from "lucide-react";
+import { campusToday, inCohort, timeSlots } from "@/lib/attendance-register";
+import { campusRequest } from "@/lib/campus-request";
 import { recordDate } from "@/lib/academic-records";
 import { downloadText } from "@/lib/download-text";
 import type { CourseRecord } from "./attendance-math";
@@ -7,19 +9,14 @@ import styles from "./roll-call.module.css";
 
 export type RosterStudent = {
   id: string;
+  department: string | null;
+  semester: number | null;
   roll_no: string;
   name: string;
 };
 
 const marks = ["Present", "Absent", "Late", "Excused"] as const;
 type Mark = (typeof marks)[number];
-
-const timeSlots = [
-  "09:00 - 10:00",
-  "10:15 - 11:15",
-  "11:30 - 12:30",
-  "14:00 - 16:00",
-];
 
 function normalize(value: string) {
   return value.trim().normalize().toLocaleLowerCase("en-IN");
@@ -81,11 +78,13 @@ function RosterRow({
 }
 
 export default function FacultyRollCall({
+  account,
   courses,
-  students,
+  students: roster,
   hidden,
 }: {
-  courses: CourseRecord[];
+  account: string;
+  courses: (CourseRecord & { department: string | null; semester: number | null })[];
   students: RosterStudent[];
   hidden: boolean;
 }) {
@@ -99,10 +98,15 @@ export default function FacultyRollCall({
   const search = useRef<HTMLInputElement>(null);
 
   const course = courses.find((item) => item.id === courseId);
+  const students = course ? roster.filter(student => inCohort(student, course)) : [];
   const day = recordDate(date);
-  const ready = !!(course && day && timeSlots.includes(slot));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(() => new Set<string>());
+  const [failure, setFailure] = useState<{ key: string; message: string }>();
   const key = JSON.stringify([courseId, date, slot]);
   const draft = drafts.get(key);
+  const ready = !!(course && day && date <= campusToday() && timeSlots.includes(slot) && students.length);
+  const editable = ready && !saving && !saved.has(key);
   const totals: Record<Mark, number> = {
     Present: 0,
     Absent: 0,
@@ -125,7 +129,7 @@ export default function FacultyRollCall({
   });
 
   function setStudentMark(id: string, mark?: Mark) {
-    if (!ready) return;
+    if (!editable) return;
     setDrafts((previous) => {
       const next = new Map(previous);
       const session = new Map(previous.get(key));
@@ -138,7 +142,7 @@ export default function FacultyRollCall({
   }
 
   function markUnmarkedPresent() {
-    if (!ready || unmarked === 0) return;
+    if (!editable || unmarked === 0) return;
     setDrafts((previous) => {
       const next = new Map(previous);
       const session = new Map(previous.get(key));
@@ -150,6 +154,36 @@ export default function FacultyRollCall({
     });
   }
 
+  async function saveRegister() {
+    if (!editable || unmarked || !course || !draft) return;
+    setSaving(true);
+    setFailure(undefined);
+    try {
+      const response = await campusRequest("/api/attendance", account, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject_id: course.id, lecture_date: date, slot_time: slot,
+          records: students.map(student => ({
+            student_id: student.id, status: draft.get(student.id)?.toLowerCase(),
+          })),
+        }),
+      });
+      if (!response.ok) {
+        const message = response.status === 409 ? "Attendance already exists for this class. No marks were overwritten."
+          : response.status === 422 ? "The roster changed. Export this draft before reloading."
+          : "Couldn’t save attendance. Your draft is still here.";
+        setFailure({ key, message });
+        return;
+      }
+      setSaved(previous => new Set(previous).add(key));
+    } catch {
+      setFailure({ key, message: "Couldn’t confirm the save. Keep this draft and retry." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function exportDraft() {
     if (!ready || !course || !day) return;
 
@@ -157,9 +191,8 @@ export default function FacultyRollCall({
       .replace(/[^a-z0-9_-]/gi, "-")
       .slice(0, 40);
     const start = slot.slice(0, 5).replace(":", "");
-    downloadText(`sample-roll-call-${code}-${date}-${start}.txt`, [
-      "SAMPLE ATTENDANCE REGISTER",
-      "For demonstration only.",
+    downloadText(`roll-call-${code}-${date}-${start}.txt`, [
+      saved.has(key) ? "SAVED ATTENDANCE REGISTER" : "UNSAVED ATTENDANCE DRAFT",
       "",
       `Course: ${course.name}${course.code ? ` (${course.code})` : ""}`,
       `Class date: ${day.full}`,
@@ -180,10 +213,9 @@ export default function FacultyRollCall({
         <header className={styles.session}>
           <h2 id="faculty-heading">Faculty roll call</h2>
           <p>
-            Practice with a sample roster. Drafts stay in this tab and reset on
-            reload.
+            Choose a course to see students in its department and semester. Review every mark before saving.
           </p>
-          {courses.length > 0 && students.length > 0 && (
+          {courses.length > 0 && roster.length > 0 && (
             <div className={styles.sessionFields}>
               <label>
                 <span>Course</span>
@@ -206,6 +238,7 @@ export default function FacultyRollCall({
                 <span>Class date</span>
                 <input
                   type="date"
+                  max={campusToday()}
                   value={date}
                   onChange={(event) => setDate(event.currentTarget.value)}
                 />
@@ -229,11 +262,12 @@ export default function FacultyRollCall({
           )}
         </header>
 
-        {!courses.length || !students.length ? (
+        {!courses.length || !roster.length || !students.length ? (
           <p className={styles.empty} role="status">
-            {!courses.length
-              ? "No courses are available for the sample register."
-              : "No students are listed in the sample roster."}
+            {!courses.length ? "No courses are available."
+              : !roster.length ? "No student accounts are registered yet."
+              : !course ? "Choose a course to load the roster."
+              : "No student profiles match this course’s department and semester."}
           </p>
         ) : (
           <>
@@ -251,7 +285,7 @@ export default function FacultyRollCall({
                 <button
                   type="button"
                   className={styles.secondary}
-                  aria-disabled={!ready || unmarked === 0 || undefined}
+                  aria-disabled={!editable || unmarked === 0 || undefined}
                   onClick={markUnmarkedPresent}
                 >
                   <UserRoundCheck aria-hidden="true" /> Mark all unmarked
@@ -265,7 +299,7 @@ export default function FacultyRollCall({
                   <input
                     ref={search}
                     type="search"
-                    placeholder="Name or roll number"
+                    placeholder="Name or student ID"
                     value={query}
                     onChange={(event) => setQuery(event.currentTarget.value)}
                   />
@@ -294,7 +328,7 @@ export default function FacultyRollCall({
                     <RosterRow
                       key={student.id}
                       student={student}
-                      disabled={!ready}
+                      disabled={!editable}
                       mark={draft?.get(student.id)}
                       onMark={(mark) => setStudentMark(student.id, mark)}
                     />
@@ -315,18 +349,25 @@ export default function FacultyRollCall({
                 </p>
                 <p>
                   {ready
-                    ? "The sample export includes every student, including unmarked entries."
+                    ? "Export includes the entire roster. Unsaved changes are lost on reload."
                     : "Choose a course, date and time slot to export."}
                 </p>
               </div>
               <button
                 type="button"
-                className={styles.primary}
+                className={styles.secondary}
                 aria-disabled={!ready || undefined}
                 onClick={exportDraft}
               >
-                <Download aria-hidden="true" /> Export sample register
+                <Download aria-hidden="true" /> Export register
               </button>
+              <button type="button" className={styles.primary} onClick={saveRegister}
+                aria-disabled={!editable || unmarked > 0 || undefined}>
+                {saved.has(key) ? "Saved" : saving ? "Saving…" : "Save attendance"}
+              </button>
+              <p role="status">
+                {saved.has(key) ? `Attendance saved for ${marked} students.` : failure?.key === key ? failure.message : ""}
+              </p>
             </footer>
           </>
         )}

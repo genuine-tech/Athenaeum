@@ -15,7 +15,7 @@ import styles from "./attendance.module.css";
 
 interface AttendanceData {
   isDemo: boolean;
-  courses?: CourseRecord[];
+  courses?: (CourseRecord & { department: string | null; semester: number | null })[];
   totalAttended: number;
   totalConducted: number;
   subjects: CourseRecord[];
@@ -158,6 +158,7 @@ function AttendanceWorkspace() {
       {data && canMarkAttendance && user && (
         <FacultyRollCall
           key={user.id}
+          account={user.id}
           courses={data.courses ?? []}
           students={data.enrolledStudents}
           hidden={!viewingFaculty}
