@@ -44,8 +44,7 @@
 }
 
 .masthead p,
-.overviewHeader p,
-.roleNotice p {
+.overviewHeader p {
   margin-top: 7px;
   color: var(--muted);
   font-size: 14px;
@@ -169,8 +168,7 @@
 .primary svg,
 .secondary svg,
 .feedback svg,
-.metric svg,
-.roleNotice svg {
+.metric svg {
   flex: none;
   width: 16px;
   height: 16px;
@@ -202,8 +200,7 @@
 }
 
 .metric,
-.feedback,
-.roleNotice {
+.feedback {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -238,8 +235,7 @@
   line-height: 1.3;
 }
 
-.metric dt svg,
-.roleNotice svg {
+.metric dt svg {
   color: var(--accent);
 }
 
@@ -277,8 +273,7 @@
   height: 13px;
 }
 
-.feedback,
-.roleNotice {
+.feedback {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -306,18 +301,8 @@
   color: var(--danger);
 }
 
-.roleNotice > div {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
 
-.roleNotice p {
-  margin: 0;
-}
 
-.roleNotice strong {
-  color: var(--ink);
-}
 
 @container (min-width: 730px) {
   .metrics {

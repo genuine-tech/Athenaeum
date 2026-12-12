@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  BarChart3, 
   CheckCircle2, 
   Plus, 
   Loader2,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { hasStaffAccess } from "@/lib/campus-access";
 import { useAuth } from '@/components/providers/AuthProvider';
 
 import { isAnalyticsOverview, type AnalyticsOverviewData } from "@/lib/analytics-overview";
@@ -36,8 +36,8 @@ export default function AnalyticsPage() {
   const [subjectError, setSubjectError] = useState<string | null>(null);
   const [subjectSuccess, setSubjectSuccess] = useState(false);
 
-  const { user, profile, switchRole } = useAuth();
-  const canAddSubject = Boolean(user && (profile?.role === "faculty" || profile?.role === "admin"));
+  const { user } = useAuth();
+  const canAddSubject = hasStaffAccess(user);
   const hasResources = Boolean(data && data.totalResources > 0);
 
   useEffect(() => {
@@ -141,20 +141,6 @@ export default function AnalyticsPage() {
           </div>
         )}
       </header>
-
-      {profile?.role === 'student' && (
-        <div className={styles.roleNotice}>
-          <BarChart3 aria-hidden="true" />
-          <div><strong>Faculty tools</strong><p>Switch to faculty view to add subjects.</p></div>
-          <button
-            type="button"
-            onClick={() => switchRole('faculty')}
-            className={styles.secondary}
-          >
-            Switch to faculty view
-          </button>
-        </div>
-      )}
 
       <AnalyticsOverview data={data} loading={loading} failed={loadFailed} onRefresh={refreshAnalytics} />
 

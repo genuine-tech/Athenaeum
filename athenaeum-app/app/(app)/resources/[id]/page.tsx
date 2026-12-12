@@ -15,6 +15,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { hasStaffAccess } from "@/lib/campus-access";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { resourceHref, vaultHref } from "@/lib/vault-navigation";
 import type { Resource } from "../../browse/resource";
@@ -52,7 +53,7 @@ export default function ResourceDetailPage({
 }
 
 function Reader({ id }: { id: string }) {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const backHref = vaultHref(params);
@@ -205,7 +206,7 @@ function Reader({ id }: { id: string }) {
     );
   const r = resource;
   const { url, format } = fileInfo(r);
-  const faculty = profile?.role === "faculty" || profile?.role === "admin";
+  const faculty = hasStaffAccess(user);
   const manager = !!userId && (faculty || userId === r.profiles?.id);
   const active = vote?.user === userId ? vote?.value : null;
   const fresh = Number.isFinite(r.freshness_score)

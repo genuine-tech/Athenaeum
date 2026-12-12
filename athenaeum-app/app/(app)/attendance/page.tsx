@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
+import { hasStaffAccess } from "@/lib/campus-access";
 import { useAuth } from "@/components/providers/AuthProvider";
 import AttendanceOverview from "./AttendanceOverview";
 import AttendancePlanner from "./AttendancePlanner";
@@ -20,9 +21,8 @@ interface AttendanceData {
 }
 
 export default function AttendancePage() {
-  const { user, profile } = useAuth();
-  const canMarkAttendance =
-    !!user && (profile?.role === "faculty" || profile?.role === "admin");
+  const { user } = useAuth();
+  const canMarkAttendance = hasStaffAccess(user);
   const [data, setData] = useState<AttendanceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
