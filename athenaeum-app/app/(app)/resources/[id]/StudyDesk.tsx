@@ -258,31 +258,54 @@ export function StudyDesk({ resource: r, initialDocument }: {
 }) {
   const [active, setActive] = useState<Section>(initialDocument ? "file" : "overview");
   const [aids, setAids] = useState<
-    Partial<Record<Kind, Aid | "loading" | "error">>
+    Partial<Record<Kind, Aid | "loading" | "error" | "empty">>
   >({});
+  const requests = useRef(new Map<Kind, AbortController>());
+  useEffect(() => {
+    const pending = requests.current;
+    return () => {
+      pending.forEach(controller => controller.abort());
+      pending.clear();
+    };
+  }, []);
   async function load(kind: Kind) {
+    if (requests.current.has(kind)) return;
+    const controller = new AbortController();
+    requests.current.set(kind, controller);
+    const timeout = setTimeout(() => controller.abort(), 60_000);
     setAids((prev) => ({ ...prev, [kind]: "loading" }));
     try {
       const res = await fetch(
         "/api/resources/" + encodeURIComponent(r.id) + "/generate-aid",
         {
           method: "POST",
+          signal: controller.signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ aid_type: kind }),
         },
       );
+      if (res.status === 404 || res.status === 422) {
+        setAids(prev => ({ ...prev, [kind]: "empty" }));
+        return;
+      }
       if (!res.ok) throw Error();
       const { aid } = await res.json();
       const parsed = readAid(kind, aid?.content ?? aid);
       if (!parsed) throw Error();
       setAids((prev) => ({ ...prev, [kind]: parsed }));
     } catch {
-      setAids((prev) => ({ ...prev, [kind]: "error" }));
+      if (requests.current.has(kind))
+        setAids((prev) => ({ ...prev, [kind]: "error" }));
+    } finally {
+      clearTimeout(timeout);
+      requests.current.delete(kind);
     }
   }
   function choose(next: Section) {
     setActive(next);
-    if (next !== "overview" && next !== "file" && !aids[next]) load(next);
+    if (next === "overview" || next === "file" || aids[next]) return;
+    if (r.status !== "ready") setAids(prev => ({ ...prev, [next]: "empty" }));
+    else void load(next);
   }
   const tags = [...new Set(r.ai_tags?.filter(Boolean))];
   return (
@@ -339,6 +362,12 @@ export function StudyDesk({ resource: r, initialDocument }: {
             <div key={kind} hidden={active !== kind}>
               {aid === "loading" ? (
                 <p role="status">Preparing study material…</p>
+              ) : aid === "empty" ? (
+                <p role="status">
+                  {r.status === "ready"
+                    ? "There isn’t enough readable material for this tool. Open the Document tab to view the file."
+                    : "Study tools are available once this resource is published."}
+                </p>
               ) : aid === "error" ? (
                 <>
                   <p role="alert">
