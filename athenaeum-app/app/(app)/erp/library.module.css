@@ -181,12 +181,13 @@
   cursor: pointer;
 }
 
+.action:disabled,
 .action[aria-disabled="true"] {
   color: var(--muted);
   cursor: default;
 }
 
-.action:not([aria-disabled]):hover {
+.action:not([aria-disabled]):not(:disabled):hover {
   border-color: var(--accent);
 }
 
@@ -448,4 +449,20 @@
   .due {
     text-align: end;
   }
+}
+
+.library > [role="status"]:empty {
+  position: absolute;
+}
+
+.library > [role="status"]:not(:empty) {
+  padding: 10px 15px;
+  background: var(--panel);
+  border-left: 3px solid var(--accent);
+  border-radius: 5px;
+  scroll-margin-block: 100px;
+}
+
+.library > .error[role="status"] {
+  border-left-color: var(--danger);
 }

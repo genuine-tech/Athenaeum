@@ -119,3 +119,15 @@
 @container (min-width: 680px) {
   .desk { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 180px auto; }
 }
+
+@container (min-width: 310px) and (max-width: 619px) {
+  .controls[role="search"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .controls label:first-child { grid-column: 1 / -1; }
+}
+
+@container (max-width: 545px) {
+  .shelfTop { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .shelfTop > div { display: contents; }
+  .shelfTop p { grid-column: 1 / -1; }
+  .shelfTop button { grid-column: 2; grid-row: 1; }
+}

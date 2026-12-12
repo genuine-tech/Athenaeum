@@ -33,7 +33,7 @@ export default function LibraryCatalog({ data, busy, perform }: {
     <section className={s.catalogue} aria-labelledby="catalogue-title">
       <header className={s.catalogHead}>
         <h3 id="catalogue-title">Book catalogue</h3>
-        <div role="search" aria-label="Library catalogue" className={s.filters}>
+        <div role="search" aria-label="Library catalogue" className={`${s.filters} ${sheet.controls}`}>
           <label>
             Search books
             <span className={s.inputWrap}>
@@ -98,6 +98,7 @@ export default function LibraryCatalog({ data, busy, perform }: {
                 {book.total > 0 ? (
                   <p className={s.stock} data-available={book.available > 0}>
                     {item ? (item.pickup ? "On hold for you" : "On your shelf") :
+                      book.total === 1 ? (book.available ? "1 copy available" : "No copies available") :
                       book.available + " of " + book.total + " copies available"}
                   </p>
                 ) : !href && <p className={s.unavailable}>No copies available</p>}
