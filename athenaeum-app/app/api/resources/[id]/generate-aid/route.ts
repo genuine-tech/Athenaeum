@@ -11,35 +11,33 @@ export async function POST(
   const supabase = createServiceClient();
 
   try {
-    const { aid_type } = await request.json();
-
-    if (!aid_type || !['summary', 'quiz', 'flashcards'].includes(aid_type)) {
-      return NextResponse.json({ error: 'aid_type must be summary, quiz, or flashcards' }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    const aid_type = body?.aid_type;
+    if (aid_type !== 'summary' && aid_type !== 'quiz' && aid_type !== 'flashcards') {
+      return NextResponse.json({ error: 'Choose a study guide, quiz or flashcards.' }, { status: 400 });
     }
 
-    // Check for cached result
-    const { data: cached } = await supabase
+    const { data: resource, error: resError } = await supabase
+      .from('resources')
+      .select('title, file_url, file_type, ai_summary, ai_tags')
+      .eq('id', id)
+      .eq('status', 'ready')
+      .maybeSingle();
+    if (resError) throw resError;
+    if (!resource) {
+      return NextResponse.json({ error: 'Study tools require a published resource.' }, { status: 404 });
+    }
+
+    const { data: cached, error: cacheError } = await supabase
       .from('generated_aids')
       .select('*')
       .eq('resource_id', id)
       .eq('aid_type', aid_type)
+      .order('created_at', { ascending: false })
       .limit(1)
-      .single();
-
-    if (cached) {
-      return NextResponse.json({ aid: cached });
-    }
-
-    // Fetch the resource details
-    const { data: resource, error: resError } = await supabase
-      .from('resources')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (resError || !resource) {
-      return NextResponse.json({ error: 'Resource not found' }, { status: 404 });
-    }
+      .maybeSingle();
+    if (cacheError) throw cacheError;
+    if (cached) return NextResponse.json({ aid: cached });
 
     // Get resource chunks for content
     const { data: chunks } = await supabase
