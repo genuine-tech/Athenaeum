@@ -1,8 +1,63 @@
 import { NextResponse } from 'next/server';
 
-// The campus workspace currently provides sample records.
-export async function GET() {
+import { createServiceClient, requestUser } from '@/lib/supabase/server';
+
+async function liveCampus(request: Request) {
+  const db = createServiceClient();
+  const user = await requestUser(request, db);
+  if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+
+  const profile = await db.from('profiles').select('department,semester').eq('id', user.id).single();
+  if (profile.error) throw profile.error;
+  const { department, semester } = profile.data;
+  const [schedule, results, notices, catalog] = await Promise.all([
+    department && semester ? db.from('timetable_slots')
+      .select('day_of_week,start_time,end_time,subject_id,faculty_name,room')
+      .eq('department', department).eq('semester', semester).order('start_time') : null,
+    db.from('student_grades').select('id,semester,subject_id,internal_marks,end_term_marks,grade,credits')
+      .eq('student_id', user.id).order('semester', { ascending: false }).order('created_at'),
+    db.from('college_notices').select('id,title,category,urgent,published_at,published_by,content')
+      .lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }),
+    db.from('subjects').select('id,name,code'),
+  ]);
+  if (schedule?.error || results.error || notices.error || catalog.error) throw Error('Campus records unavailable');
+
+  const courses = new Map(catalog.data.map(course => [course.id, course]));
+  function subject(id: string) {
+    const course = courses.get(id);
+    return { code: course?.code ?? '', subject: course?.name ?? 'Course unavailable' };
+  }
+  const slots = schedule?.data ?? [];
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' });
+  return NextResponse.json({
+    isDemo: false,
+    hasCohort: Boolean(schedule),
+    timetable: [...new Set(slots.map(row => row.day_of_week))].map(day => ({
+      day,
+      slots: slots.filter(row => row.day_of_week === day).map(row => ({
+        ...subject(row.subject_id), faculty: row.faculty_name, room: row.room, type: 'Class',
+        time: row.start_time.slice(0, 5) + ' - ' + row.end_time.slice(0, 5),
+      })),
+    })),
+    marksheets: [...new Set(results.data.map(row => row.semester))].map(semester => ({
+      semester,
+      rows: results.data.filter(row => row.semester === semester).map(row => ({
+        id: row.id, ...subject(row.subject_id), internal: row.internal_marks ?? '—', endTerm: row.end_term_marks ?? '—',
+        total: row.internal_marks == null || row.end_term_marks == null ? '—'
+          : Math.round((Number(row.internal_marks) + Number(row.end_term_marks)) * 100) / 100,
+        grade: row.grade || '—', credits: row.credits ?? '—', status: row.grade ? 'Published' : 'Pending',
+      })),
+    })),
+    notices: notices.data.map(row => ({
+      id: row.id, title: row.title, urgent: Boolean(row.urgent), category: row.category || 'general',
+      date: date.format(new Date(row.published_at)), department: row.published_by || 'Campus', summary: row.content,
+    })),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+export async function GET(request: Request) {
   try {
+    if (request.headers.has('authorization')) return await liveCampus(request);
     // 1. Weekly Timetable
     const timetable = [
       {
@@ -309,6 +364,7 @@ export async function GET() {
     };
 
     return NextResponse.json({
+      isDemo: true,
       timetable,
       grades: gradesData,
       fees: feesData,
