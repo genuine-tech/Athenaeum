@@ -6,7 +6,8 @@ export interface PlacementDrive {
   ctc: string;
   location: string;
   deadline: string;
-  min_cgpa: number;
+  min_cgpa: number | null;
+  eligibility_criteria?: string | null;
   eligible_branches: string[];
   status: string;
   job_description: string;

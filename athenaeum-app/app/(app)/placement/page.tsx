@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { CircleAlert, Loader2 } from "lucide-react";
+import { campusRequest } from "@/lib/campus-request";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { prepTargetKey, readPrepResponse, type PrepTarget } from "@/lib/placement-prep";
 import { ApplicationTracker, type PlacementApplication } from "./ApplicationTracker";
@@ -12,6 +13,8 @@ import { isDriveOpen, type PlacementDrive } from "./placement-drive";
 import styles from "./placement.module.css";
 
 export default function PlacementPage() {
+  const { user, loading } = useAuth();
+  if (loading) return <PlacementLoading />;
   return (
     <Suspense fallback={
       <div className={styles.page}>
@@ -19,7 +22,7 @@ export default function PlacementPage() {
         <PlacementLoading />
       </div>
     }>
-      <PlacementWorkspace />
+      <PlacementWorkspace key={user?.id ?? "guest"} />
     </Suspense>
   );
 }
@@ -49,6 +52,7 @@ function PlacementWorkspace() {
   const { user } = useAuth();
   const [drives, setDrives] = useState<PlacementDrive[]>([]);
   const [applications, setApplications] = useState<PlacementApplication[]>([]);
+  const [canApply, setCanApply] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -86,11 +90,13 @@ function PlacementWorkspace() {
 
     async function loadPlacement() {
       try {
-        const res = await fetch("/api/placement", { signal: controller.signal });
+        const res = await campusRequest("/api/placement", user?.id, { signal: controller.signal });
         if (!res.ok) throw new Error("Placement request failed");
         const data = await res.json();
         if (controller.signal.aborted) return;
-        setDrives(data.drives ?? []);
+        if (data.isDemo !== !user?.id || !Array.isArray(data.drives) || !Array.isArray(data.applications)) throw Error();
+        setCanApply(data.isDemo || data.canApply === true);
+        setDrives(data.drives);
         setApplications(data.applications ?? []);
         setIsDemo(data.isDemo === true);
       } catch {
@@ -102,10 +108,10 @@ function PlacementWorkspace() {
 
     void loadPlacement();
     return () => controller.abort();
-  }, [loadAttempt]);
+  }, [loadAttempt, user?.id]);
 
   const handleApply = async (drive: PlacementDrive) => {
-    if (applyingDriveId || applications.some((application) => application.drive_id === drive.id)) return;
+    if (!canApply || applyingDriveId || applications.some((application) => application.drive_id === drive.id)) return;
     if (!isDriveOpen(drive, Date.now())) {
       setApplyFeedback({ message: "This drive has closed.", error: true });
       return;
@@ -114,7 +120,7 @@ function PlacementWorkspace() {
     setApplyingDriveId(drive.id);
     setApplyFeedback(null);
     try {
-      const res = await fetch("/api/placement", {
+      const res = await campusRequest("/api/placement", user?.id, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -122,28 +128,33 @@ function PlacementWorkspace() {
           drive_id: drive.id,
           company_name: drive.company_name,
           role: drive.role,
-          student_id: user?.id,
+          demo: isDemo,
         }),
       });
 
-      if (!res.ok) throw new Error("Application request failed");
+      if (res.status === 409) {
+        setApplyFeedback({ message: "This drive is no longer open.", error: true });
+        setDrives(previous => previous.map(row => row.id === drive.id ? { ...row, status: "closed" } : row));
+        return;
+      }
+      if (!res.ok) throw Error();
+      const receipt = await res.json();
+      if (receipt.isDemo !== isDemo || (!isDemo && receipt.application?.drive_id !== drive.id)) throw Error();
+      const application: PlacementApplication = isDemo ? {
+        drive_id: drive.id,
+        company_name: drive.company_name,
+        role: drive.role,
+        applied_at: new Date().toISOString(),
+        status: "applied",
+        status_label: "Demo application",
+        next_step: "Sample application for this session",
+      } : receipt.application;
       setApplyFeedback({
         message: isDemo
           ? `Demo application recorded for ${drive.company_name}.`
-          : `Application submitted to ${drive.company_name}.`,
+          : `Application for ${drive.company_name} saved for campus review.`,
       });
-      setApplications((previous) => [
-        {
-          drive_id: drive.id,
-          company_name: drive.company_name,
-          role: drive.role,
-          applied_at: new Date().toISOString(),
-          status: "applied",
-          status_label: isDemo ? "Demo application" : "Application submitted",
-          next_step: isDemo ? "Sample application for this session" : "Awaiting recruiter review",
-        },
-        ...previous,
-      ]);
+      setApplications(previous => [application, ...previous.filter(row => row.drive_id !== drive.id)]);
     } catch {
       setApplyFeedback({ message: "Your application could not be submitted. Try again.", error: true });
     } finally {
@@ -165,7 +176,7 @@ function PlacementWorkspace() {
     }, 25_000);
 
     try {
-      const res = await fetch("/api/placement", {
+      const res = await campusRequest("/api/placement", user?.id, {
         method: "POST",
         signal: controller.signal,
         headers: { "Content-Type": "application/json" },
@@ -257,6 +268,7 @@ function PlacementWorkspace() {
             appliedDriveIds={new Set(applications.map((application) => application.drive_id))}
             applyingDriveId={applyingDriveId}
             isDemo={isDemo}
+            canApply={canApply}
             onApply={handleApply}
             onPrepare={openInterviewPrep}
           />

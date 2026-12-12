@@ -46,6 +46,7 @@ interface DriveCatalogProps {
   appliedDriveIds: Set<string>;
   applyingDriveId: string | null;
   isDemo: boolean;
+  canApply: boolean;
   onApply: (drive: PlacementDrive) => void;
   onPrepare: (company: string, role: string) => void;
 }
@@ -55,6 +56,7 @@ export function DriveCatalog({
   appliedDriveIds,
   applyingDriveId,
   isDemo,
+  canApply,
   onApply,
   onPrepare,
 }: DriveCatalogProps) {
@@ -218,7 +220,7 @@ export function DriveCatalog({
                   </div>
                   <div>
                     <dt>Minimum CGPA</dt>
-                    <dd>{drive.min_cgpa}</dd>
+                    <dd>{drive.min_cgpa ?? "See drive notice"}</dd>
                   </div>
                   <div className={styles.branches}>
                     <dt>Eligible branches</dt>
@@ -228,6 +230,7 @@ export function DriveCatalog({
                   </div>
                 </dl>
 
+                {drive.eligibility_criteria && <p className={styles.description}>{drive.eligibility_criteria}</p>}
                 {drive.rounds.length > 0 && (
                   <details className={styles.rounds}>
                     <summary>
@@ -280,7 +283,7 @@ export function DriveCatalog({
                         <Check aria-hidden="true" /> Applied
                       </span>
                     ) : (
-                      open && (
+                      canApply && open && (
                         <button
                           type="button"
                           className={styles.primary}
