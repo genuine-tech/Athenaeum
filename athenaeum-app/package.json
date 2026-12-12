@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "sync:library": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/sync-library.mjs",
     "check:gemini": "node scripts/check-gemini.mjs"
   },
   "dependencies": {
