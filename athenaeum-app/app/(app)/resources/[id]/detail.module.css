@@ -277,7 +277,20 @@
   width: 100%;
   height: 6px;
   margin: 14px 0 20px;
-  accent-color: var(--accent);
+  appearance: none;
+  border: none;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.progress::-moz-progress-bar {
+  background: var(--accent);
 }
 .question {
   margin: 28px 0;
@@ -395,6 +408,15 @@
     font-size: 15px;
   }
   .question label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .question strong {
+    grid-column: 2;
+    margin-left: 0;
+  }
+  .pager {
     flex-wrap: wrap;
   }
   .page .card {
