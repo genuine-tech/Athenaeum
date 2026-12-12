@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { configuration } from "./inventory-config.mjs";
 import { readExport, fetchExport } from "./inventory-source.mjs";
-import { synchronize } from "./inventory-sync.mjs";
+import { synchronize, deliveryHistory } from "./inventory-sync.mjs";
 import { watchInventory } from "./inventory-watch.mjs";
 
 function report(event) {
@@ -25,11 +25,12 @@ async function main() {
     return data;
   }
 
+  const history = deliveryHistory();
   async function run() {
     try {
       return await synchronize({
         read: () => file ? readExport(file) : fetchExport(url, token),
-        rpc, apply, maxAdd,
+        rpc, apply, maxAdd, history,
       });
     } catch (error) {
       // Never log raw filesystem, network or database errors. They can contain credentials.

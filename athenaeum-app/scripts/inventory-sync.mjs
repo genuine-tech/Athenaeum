@@ -3,7 +3,7 @@ import { inventoryTotals } from "../lib/inventory.ts";
 
 // Recompute the plan every cycle, including for unchanged files. Database
 // changes or a lost commit response can invalidate a local file checksum.
-export async function synchronize({ read, rpc, apply = false, maxAdd = 200 }) {
+export async function synchronize({ read, rpc, apply = false, maxAdd = 20, history }) {
   const text = await read();
   const { inputs, issues } = validateInventoryCsv(text);
   const blocked = problems => ({ state: "blocked", issues: problems });
@@ -16,7 +16,11 @@ export async function synchronize({ read, rpc, apply = false, maxAdd = 200 }) {
       plan.entries.some((item, i) => item.accession !== inputs[i].accession ||
         !["skip", "add", "create"].includes(item.action))) throw new Error("invalid_plan");
   const totals = inventoryTotals(plan.entries);
-  if (!totals.copies) return { state: "current", ...totals };
+  const accepted = state => {
+    const missing = history?.(inputs.map(row => row.accession));
+    return { state, ...totals, ...(missing !== undefined && { absentSincePrevious: missing }) };
+  };
+  if (!totals.copies) return accepted("current");
   if (!apply) return { state: "preview", ...totals };
   if (!Number.isInteger(maxAdd) || maxAdd < 1 || maxAdd > 200 || totals.copies > maxAdd)
     return { state: "limit", ...totals };
@@ -29,5 +33,17 @@ export async function synchronize({ read, rpc, apply = false, maxAdd = 200 }) {
   if (["changed", "forbidden"].includes(result.state)) return { state: result.state };
   if (result.state !== "applied" || result.added !== totals.copies)
     throw new Error("unconfirmed_write");
-  return { state: "applied", ...totals };
+  return accepted("applied");
+}
+
+// Compare only consecutive verified snapshots of this feed. A missing row is
+// a signal for the operator, never permission to withdraw a circulating copy.
+export function deliveryHistory() {
+  let previous;
+  return accessions => {
+    const next = new Set(accessions);
+    const missing = previous?.filter(value => !next.has(value)).length;
+    previous = accessions;
+    return missing;
+  };
 }

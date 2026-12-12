@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { synchronize } from "../scripts/inventory-sync.mjs";
+import { synchronize, deliveryHistory } from "../scripts/inventory-sync.mjs";
 
 const csv = "accession,isbn,title,authors,category\n1,0306406152,Title,Author,Science";
 const read = () => csv;
@@ -49,4 +49,17 @@ test("malformed deliveries never reach the database", async () => {
   const result = await synchronize({ read: () => csv + "\nextra", rpc: assert.fail, apply: true });
   assert.equal(result.state, "blocked");
   assert.equal(result.issues[0].line, 3);
+});
+
+test("missing copy counts ignore failed deliveries and reveal no accessions", async () => {
+  const history = deliveryHistory();
+  const rpc = rows => ({ ...plan, entries: rows.map(({ accession }) => ({ accession, action: "skip" })) });
+  const sync = text => synchronize({ read: () => text, rpc, history, apply: true });
+  const first = await sync(csv + "\nSECRET-002,0306406152,Title,Author,Science");
+  assert.equal(first.absentSincePrevious, undefined);
+  assert.equal((await sync("invalid")).state, "blocked");
+  const next = await sync(csv);
+  assert.equal(next.absentSincePrevious, 1);
+  assert.equal(JSON.stringify(next).includes("SECRET"), false);
+  assert.equal((await sync(csv)).absentSincePrevious, 0);
 });
