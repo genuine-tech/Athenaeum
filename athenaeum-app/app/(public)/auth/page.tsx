@@ -3,7 +3,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, GraduationCap, BookOpen } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { afterSignIn } from "@/lib/auth-navigation";
 import s from "./auth.module.css";
@@ -41,7 +41,6 @@ export default function AuthPage() {
 
 function AuthForm() {
   const [register, setRegister] = useState(false);
-  const [role, setRole] = useState<"student" | "faculty">("student");
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
@@ -73,7 +72,7 @@ function AuthForm() {
     setBusy(true);
     try {
       const result = register
-        ? await signUp(email.trim(), password, name, role)
+        ? await signUp(email.trim(), password, name)
         : await signIn(email.trim(), password);
       if (result.error) {
         setError(result.error);
@@ -101,7 +100,7 @@ function AuthForm() {
       </h1>
       <p>
         {register
-          ? "Join your campus library as a student or faculty member."
+          ? "New accounts start as students. Your campus administrator assigns faculty access."
           : destination === "/profile"
             ? "Sign in to return to My Profile."
             : next === "upload"
@@ -160,24 +159,6 @@ function AuthForm() {
               </button>
             </div>
           </div>
-          {register && (
-            <fieldset className={s.roles}>
-              <legend>Campus role</legend>
-              {(["student", "faculty"] as const).map((value) => (
-                <label key={value}>
-                  <input
-                    type="radio"
-                    name="role"
-                    value={value}
-                    checked={role === value}
-                    onChange={() => setRole(value)}
-                  />
-                  {value === "student" ? <GraduationCap /> : <BookOpen />}
-                  {value}
-                </label>
-              ))}
-            </fieldset>
-          )}
           {error && (
             <p className={s.error} role="alert">
               {error}

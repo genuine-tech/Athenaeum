@@ -29,7 +29,7 @@ interface AuthContextType {
   profileState: ProfileState;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName: string, role: 'student' | 'faculty') => Promise<{ error: string | null; needsConfirmation?: boolean }>;
+  signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null; needsConfirmation?: boolean }>;
   signOut: () => Promise<SignOutResult>;
   signOutCurrentDevice: () => Promise<SignOutResult>;
   switchRole: (newRole: 'student' | 'faculty') => Promise<void>;
@@ -136,14 +136,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: error?.message ?? null };
   };
 
-  const signUp = async (email: string, password: string, fullName: string, role: 'student' | 'faculty') => {
+  const signUp = async (email: string, password: string, fullName: string) => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: {
           full_name: fullName,
-          role,
         },
       },
     });
