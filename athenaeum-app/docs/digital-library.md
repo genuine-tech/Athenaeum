@@ -13,9 +13,13 @@ Open **Campus → Digital library** at `/erp#library`. Guests see a labelled sam
 
 These limits are application defaults. The catalogue has no automatic feed from an institutional library, and the desk does not calculate fines.
 
+## Registering stock
+
+Campus administrators can [add verified copies and import print editions](library-inventory.md) from **Print inventory**. Both entry methods show a preview before saving and preserve existing loans.
+
 ## Setting up a separate environment
 
-1. Set up campus profiles and subjects, including the protected role mapping in migration 0005. Apply [0006](../supabase/migrations/0006_library_circulation.sql) once. It creates new tables and functions inside one transaction.
+1. Set up campus profiles and subjects, including the protected role mapping in migration 0005. Apply [0006](../supabase/migrations/0006_library_circulation.sql) once. It creates new tables and functions inside one transaction. Apply [0007](../supabase/migrations/0007_library_inventory.sql) next to enable the inventory preview and save operations.
 2. Use the project’s server-only environment for imports. Keep the service role key out of source control, browser bundles, logs and command arguments.
 3. From `athenaeum-app`, import the [course reading list](../supabase/library/open-books.json). All listed course codes must exist. A repeated run skips existing links and preserves edited records.
 
