@@ -27,7 +27,9 @@ export default function InventoryReview({ plan, source, manual, busy, back, save
     <section className={s.review} aria-labelledby="inventory-review-heading">
       <div>
         <h4 id="inventory-review-heading">Review changes</h4>
-        <p className={s.hint}>{source} · {plan.entries.length} {plan.entries.length === 1 ? "row" : "rows"}</p>
+        <p className={s.source}><span title={source}>{source}</span>
+          <span>· {plan.entries.length} {plan.entries.length === 1 ? "row" : "rows"}</span>
+        </p>
       </div>
       <dl className={s.totals}>
         <div><dt>Copies to add</dt><dd>{copies}</dd></div>
@@ -38,13 +40,13 @@ export default function InventoryReview({ plan, source, manual, busy, back, save
         <label className={s.filter}>
           <Search size={17} aria-hidden="true" />
           <input type="search" value={query} aria-label="Filter preview rows"
-            placeholder="Find a copy, title or ISBN" onChange={e => setQuery(e.target.value)} />
+            placeholder="Search preview" onChange={e => setQuery(e.target.value)} />
           <span role="status">{entries.length} of {plan.entries.length}</span>
         </label>
       )}
       {entries.length ? (
         <ul className={s.entries} aria-label="Registration preview" role="list"
-          tabIndex={plan.entries.length > 3 ? 0 : undefined}>
+          tabIndex={entries.length > 2 ? 0 : undefined}>
           {entries.map(row => (
             <li key={row.accession}>
               <div className={s.copy}>

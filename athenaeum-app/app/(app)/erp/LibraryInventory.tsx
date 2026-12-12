@@ -36,7 +36,13 @@ export default function LibraryInventory({ account, catalog, refresh }: Props) {
 
   function show(next: Step) {
     setStep(next);
-    requestAnimationFrame(() => panel.current?.focus());
+    requestAnimationFrame(() => {
+      const container = panel.current?.closest("details");
+      if (!container?.open) return;
+      panel.current?.focus({ preventScroll: true });
+      const { top, bottom } = container.getBoundingClientRect();
+      if (top < 82 || bottom > window.innerHeight) container.scrollIntoView({ block: "start" });
+    });
   }
 
   async function submit(plan?: StockPlan) {
@@ -114,7 +120,7 @@ export default function LibraryInventory({ account, catalog, refresh }: Props) {
         )}
         {step.kind === "review" && (
           <InventoryReview plan={step.plan} busy={busy} manual={draft.mode === "copies"}
-            source={draft.mode === "copies" ? "Copy numbers" : draft.file!.name}
+            source={draft.mode === "copies" ? "Copy numbers" : draft.file?.name ?? "CSV"}
             back={() => show(entry)} save={() => void submit(step.plan)} />
         )}
         {step.kind === "receipt" && (

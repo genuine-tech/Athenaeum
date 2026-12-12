@@ -35,11 +35,11 @@ export default function InventoryEntry({ draft, catalog, busy, change, preview }
     <form className={s.form} onSubmit={event => { event.preventDefault(); preview(); }}>
       <div className={s.switcher} role="group" aria-label="How to register copies">
         <button type="button" aria-pressed={manual} disabled={busy}
-          onClick={() => change({ ...draft, mode: "copies" })}>
+          onClick={() => !manual && change({ ...draft, mode: "copies" })}>
           <BookPlus aria-hidden="true" size={17} /> Existing title
         </button>
         <button type="button" aria-pressed={!manual} disabled={busy}
-          onClick={() => change({ ...draft, mode: "csv" })}>
+          onClick={() => manual && change({ ...draft, mode: "csv" })}>
           <FileSpreadsheet aria-hidden="true" size={17} /> Import CSV
         </button>
       </div>
@@ -83,7 +83,7 @@ export default function InventoryEntry({ draft, catalog, busy, change, preview }
               selectFile(event.target.files);
               event.target.value = "";
             }} />
-          <button type="button" className={s.drop} disabled={busy} data-dragging={dragging}
+          <button type="button" className={s.drop} title={draft.file?.name} disabled={busy} data-dragging={dragging}
             onClick={() => input.current?.click()}
             onDragOver={event => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
