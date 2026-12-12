@@ -13,8 +13,12 @@ export function documentKind(value: unknown): DocumentKind {
 
 export const documentLimit = 4 * 1024 * 1024;
 
+export function isDocumentId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
+}
+
 export function documentPath(account: string) {
-  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(account)) {
+  if (!isDocumentId(account)) {
     throw Error("Expected a Supabase user UUID.");
   }
   return account + "/current.pdf";
@@ -47,7 +51,7 @@ export function documentStatus(file: {
   metadata?: Record<string, unknown>;
 }, today = campusDate()): DocumentStatus {
   const { expiry, revision, digest } = file.metadata ?? {};
-  if (!validDocumentDate(expiry) || typeof revision !== "string" || !/^[a-f0-9-]{36}$/.test(revision) ||
+  if (!validDocumentDate(expiry) || !isDocumentId(revision) ||
       typeof digest !== "string" || !/^[a-f0-9]{64}$/.test(digest) ||
       file.contentType !== "application/pdf" || !file.size ||
       !Number.isSafeInteger(file.size) || file.size < 1 || file.size > documentLimit) {

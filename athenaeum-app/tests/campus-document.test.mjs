@@ -8,7 +8,7 @@ const file = { size: 2048, contentType: "application/pdf", metadata };
 
 test("only a Supabase account UUID can identify a ticket", () => {
   assert.equal(documentPath(revision), revision + "/current.pdf");
-  for (const id of ["", "student@example.test", "../", revision + "/file"]) {
+  for (const id of ["", [revision], null, "student@example.test", "../", revision + "/file"]) {
     assert.throws(() => documentPath(id));
   }
 });
@@ -31,6 +31,7 @@ test("missing, malformed and oversize files never become ready", () => {
     { metadata: {} }, { size: 0 }, { size: documentLimit + 1 }, { size: NaN },
     { contentType: "text/html" }, { metadata: { ...metadata, digest: "unknown" } },
     { metadata: { ...metadata, revision: "" } },
+    { metadata: { ...metadata, revision: "-".repeat(36) } },
   ]) assert.throws(() => documentStatus({ ...file, ...patch }));
 });
 
