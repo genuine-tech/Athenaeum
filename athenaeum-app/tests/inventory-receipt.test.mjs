@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -32,4 +32,28 @@ test("job exit codes reflect failure without overwriting a scheduled receipt dur
   assert.equal(run("--manual", "audit").status, 1);
   assert.equal(await readFile(join(path, "audit.json"), "utf8"), job.stdout);
   assert.equal(JSON.parse(await readFile(join(path, "manual", "audit.json"), "utf8")).ok, false);
+});
+
+test("scheduled preview validates the file while apply refuses an absent baseline", async t => {
+  const cwd = await mkdtemp(join(tmpdir(), "inventory-feed-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const file = join(cwd, "feed.csv");
+  await writeFile(file, "invalid-header\nPRIVATE");
+  const env = {
+    ...process.env,
+    LIBRARY_SYNC_FILE: file, LIBRARY_SYNC_URL: "", LIBRARY_SYNC_TOKEN: "",
+    LIBRARY_SYNC_ADMIN: "00000000-0000-4000-8000-000000000001",
+    LIBRARY_SYNC_CHECKPOINT: join(cwd, "stock.inventory.json"),
+    NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:1", SUPABASE_SERVICE_ROLE_KEY: "test",
+    LIBRARY_SYNC_SECONDS: "900", LIBRARY_SYNC_MAX_ADD: "20",
+  };
+  for (const [mode, expected] of [["preview", "blocked"], ["apply", "checkpoint_missing"]]) {
+    const job = spawnSync(process.execPath,
+      ["--experimental-strip-types", resolve("scripts/run-inventory-job.mjs"), mode],
+      { cwd, env, encoding: "utf8", timeout: 10000 });
+    assert.equal(job.status, 1);
+    assert.equal(JSON.parse(job.stdout).state, expected);
+    assert.doesNotMatch(job.stdout, /PRIVATE/);
+  }
+  assert.deepEqual((await readdir(cwd)).sort(), [".inventory-schedule", "feed.csv"]);
 });
