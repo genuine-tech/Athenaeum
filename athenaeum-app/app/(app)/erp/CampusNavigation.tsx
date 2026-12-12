@@ -48,14 +48,14 @@ export function useCampusSection() {
   );
 }
 
-function CampusHeader() {
+function CampusHeader({ isDemo }: { isDemo: boolean }) {
   return (
     <header className={styles.masthead}>
       <div>
         <h1>
           Campus <em>hub</em>
         </h1>
-        <p>Explore university services using sample campus records.</p>
+        <p>{isDemo ? "Explore university services using sample campus records." : "Your timetable, published results and campus announcements."}</p>
       </div>
       <nav className={styles.related} aria-label="Related campus tools">
         <Link href="/attendance">
@@ -118,6 +118,7 @@ function CampusNavigation({
 }
 
 export function CampusWorkspace({
+  isDemo,
   active,
   noticeCount,
   headingRef,
@@ -125,12 +126,13 @@ export function CampusWorkspace({
 }: {
   active: Section;
   noticeCount?: number;
+  isDemo: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {
   return (
     <div className={styles.page}>
-      <CampusHeader />
+      <CampusHeader isDemo={isDemo} />
       <div className={styles.layout}>
         <CampusNavigation active={active} noticeCount={noticeCount} />
         <section

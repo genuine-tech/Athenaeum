@@ -47,10 +47,12 @@ function categoryText(value: string) {
 }
 
 export default function Notices({
+  isDemo,
   records,
   filters,
   onFiltersChange,
 }: {
+  isDemo: boolean;
   records: NoticeRecord[];
   filters: NoticeFilters;
   onFiltersChange: (filters: NoticeFilters) => void;
@@ -101,7 +103,7 @@ export default function Notices({
   return (
     <div className={styles.board}>
       <div className={styles.toolbar}>
-        <p className={styles.caption}>Sample campus notices</p>
+        <p className={styles.caption}>{isDemo ? "Sample campus notices" : "Published campus notices"}</p>
         <div
           className={styles.filters}
           role="search"

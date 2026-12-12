@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { campusRequest } from "@/lib/campus-request";
 import { Loader2 } from "lucide-react";
 import { CampusWorkspace, useCampusSection } from "./CampusNavigation";
 import styles from "./campus.module.css";
@@ -9,7 +12,7 @@ import DigitalLibrary, {
   type LibraryRecords,
 } from "./DigitalLibrary";
 import Fees, { type FeeRecords } from "./Fees";
-import Grades, { type GradeRecords } from "./Grades";
+import Grades, { PublishedResults, type GradeRecords } from "./Grades";
 import HallTicket, { type HallTicketRecord } from "./HallTicket";
 import Notices, { defaultNoticeFilters, type NoticeRecord } from "./Notices";
 import Timetable, {
@@ -18,15 +21,24 @@ import Timetable, {
 } from "./Timetable";
 
 interface ERPData {
+  isDemo: boolean;
+  hasCohort?: boolean;
+  marksheets?: { semester: number; rows: GradeRecords["currentMarksheet"] }[];
   timetable: TimetableDay[];
-  grades: GradeRecords;
-  fees: FeeRecords;
+  grades?: GradeRecords;
+  fees?: FeeRecords;
   notices: NoticeRecord[];
   hallTicket?: HallTicketRecord | null;
   library?: LibraryRecords;
 }
 
 export default function ERPPage() {
+  const { user, loading, profile } = useAuth();
+  if (loading) return <p role="status">Loading campus records…</p>;
+  return <Records key={JSON.stringify([user?.id, profile?.department, profile?.semester])} account={user?.id} />;
+}
+
+function Records({ account }: { account?: string }) {
   const [data, setData] = useState<ERPData | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -48,14 +60,14 @@ export default function ERPPage() {
 
     async function loadCampusRecords() {
       try {
-        const response = await fetch("/api/erp", { signal: controller.signal });
+        const response = await campusRequest("/api/erp", account, { signal: controller.signal });
         if (!response.ok) throw new Error("Campus records request failed");
         const records: ERPData = await response.json();
         if (
           !Array.isArray(records?.timetable) ||
           !Array.isArray(records.notices) ||
-          !records.grades ||
-          !records.fees
+          records.isDemo !== !account ||
+          (records.isDemo ? !records.grades || !records.fees : !Array.isArray(records.marksheets))
         ) {
           throw new Error("Campus records are incomplete");
         }
@@ -69,11 +81,12 @@ export default function ERPPage() {
 
     void loadCampusRecords();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, account]);
 
   return (
     <CampusWorkspace
       active={activeTab}
+      isDemo={!account}
       noticeCount={data?.notices.length}
       headingRef={sectionHeading}
     >
@@ -99,13 +112,30 @@ export default function ERPPage() {
             Retry
           </button>
         </div>
+      ) : !data.isDemo && ["fees", "library", "hall-ticket"].includes(activeTab) ? (
+        <div className={styles.state}>
+          <div>
+            <strong>{activeTab === "fees" ? "Fee statements" : activeTab === "library" ? "Library accounts" : "Exam tickets"} aren’t connected yet</strong>
+            <p>Use your university portal for this service. No transactions can be made here.</p>
+          </div>
+        </div>
+      ) : activeTab === "timetable" && !data.isDemo && !data.hasCohort ? (
+        <div className={styles.state}>
+          <div>
+            <strong>Set your department and semester</strong>
+            <p>Your timetable follows the course details in your profile.</p>
+          </div>
+          <Link className="underline underline-offset-4" href="/profile">Open profile</Link>
+        </div>
       ) : activeTab === "timetable" ? (
         <Timetable
           timetable={data.timetable}
           selected={activeDay}
           onDayChange={setActiveDay}
         />
-      ) : activeTab === "grades" ? (
+      ) : activeTab === "grades" && !data.isDemo ? (
+        <PublishedResults sheets={data.marksheets ?? []} />
+      ) : activeTab === "grades" && data.grades ? (
         <Grades
           records={data.grades}
           target={targetCGPA}
@@ -115,10 +145,11 @@ export default function ERPPage() {
         <HallTicket record={data.hallTicket} />
       ) : activeTab === "library" ? (
         <DigitalLibrary records={data.library} session={library} />
-      ) : activeTab === "fees" ? (
+      ) : activeTab === "fees" && data.fees ? (
         <Fees records={data.fees} />
       ) : (
         <Notices
+          isDemo={data.isDemo}
           records={data.notices}
           filters={noticeFilters}
           onFiltersChange={setNoticeFilters}
