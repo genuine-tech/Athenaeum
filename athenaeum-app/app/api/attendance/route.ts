@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { recordDate } from '@/lib/academic-records';
+import { campusToday, inCohort, timeSlots } from '@/lib/attendance-register';
 import { hasStaffAccess } from '@/lib/campus-access';
 import { NextResponse } from 'next/server';
 import { createServiceClient, requestUser } from '@/lib/supabase/server';
@@ -137,21 +140,44 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => null);
     const records = body?.records;
-    if (!Array.isArray(records) || !records.length || !body.subject_id ||
-        !records.every(row => typeof row?.student_id === 'string' && row.student_id.trim() &&
-          ['present', 'absent', 'late', 'excused'].includes(row.status ?? 'present'))) {
-      return NextResponse.json({ error: 'Choose a course and valid attendance marks.' }, { status: 400 });
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+    if (!Array.isArray(records) || !records.length || records.length > 1000 ||
+        typeof body.subject_id !== 'string' || !uuid.test(body.subject_id) ||
+        typeof body.lecture_date !== 'string' || !recordDate(body.lecture_date) ||
+        body.lecture_date > campusToday() || !timeSlots.includes(body.slot_time) ||
+        !records.every(row => typeof row?.student_id === 'string' && uuid.test(row.student_id) &&
+          ['present', 'absent', 'late', 'excused'].includes(row.status))) {
+      return NextResponse.json({ error: 'Choose a course, class date, time and valid marks.' }, { status: 400 });
+    }
+    const [course, students, prior] = await Promise.all([
+      supabase.from('subjects').select('department, semester').eq('id', body.subject_id).maybeSingle(),
+      supabase.from('profiles').select('id, department, semester', { count: 'exact' }).eq('role', 'student'),
+      supabase.from('attendance_records').select('id').eq('subject_id', body.subject_id)
+        .eq('lecture_date', body.lecture_date).eq('slot_time', body.slot_time).limit(1),
+    ]);
+    if (course.error || students.error || prior.error) throw Error('Cannot verify register');
+    if (prior.data.length) return NextResponse.json({ error: 'Attendance already recorded.' }, { status: 409 });
+    const ids = new Set(records.map(row => row.student_id));
+    const cohort = students.data.filter(student => course.data && inCohort(student, course.data));
+    if (students.count !== students.data.length || ids.size !== records.length ||
+        ids.size !== cohort.length || !cohort.every(student => ids.has(student.id))) {
+      return NextResponse.json({ error: 'The roster has changed. Reload before marking attendance.' }, { status: 422 });
     }
     const { error } = await supabase.from('attendance_records').insert(
       records.map(row => ({
+        // A retry or simultaneous submission collides on the primary key.
+        id: createHash('sha256').update(JSON.stringify([
+          row.student_id, body.subject_id, body.lecture_date, body.slot_time,
+        ])).digest('hex').slice(0, 32),
         student_id: row.student_id,
         subject_id: body.subject_id,
-        lecture_date: body.lecture_date || undefined,
-        slot_time: body.slot_time || undefined,
-        status: row.status ?? 'present',
+        lecture_date: body.lecture_date,
+        slot_time: body.slot_time,
+        status: row.status,
         marked_by: user.id,
       }))
     );
+    if (error?.code === '23505') return NextResponse.json({ error: 'Attendance already recorded.' }, { status: 409 });
     if (error) throw error;
 
     return NextResponse.json({
