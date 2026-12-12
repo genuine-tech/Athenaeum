@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { campusRequest } from "@/lib/campus-request";
 import { createClient } from "@/lib/supabase/client";
-import { checkTicketPdf, ticketLimit, validTicketDate, type TicketStatus } from "@/lib/exam-ticket";
+import { checkDocumentPdf, documentLimit, validDocumentDate, type DocumentStatus } from "@/lib/campus-document";
 
-type State = TicketStatus | { state: "loading" | "error" };
+type State = DocumentStatus | { state: "loading" | "error" };
 type Download = "idle" | "saving" | "requested" | "error" | "changed";
 
-function readStatus(data: TicketStatus): TicketStatus {
+function readStatus(data: DocumentStatus): DocumentStatus {
   if (data.state === "empty" || data.state === "expired") return data;
-  if (data.state !== "ready" || !validTicketDate(data.expiry) ||
-      !Number.isInteger(data.bytes) || data.bytes < 1 || data.bytes > ticketLimit ||
+  if (data.state !== "ready" || !validDocumentDate(data.expiry) ||
+      !Number.isInteger(data.bytes) || data.bytes < 1 || data.bytes > documentLimit ||
       !/^[a-f0-9-]{36}$/.test(data.revision)) throw Error();
   return data;
 }
@@ -82,7 +82,7 @@ export function useIssuedTicket(account: string) {
       }
       if (!response.ok || response.headers.get("content-type") !== "application/pdf") throw Error();
       const blob = await response.blob();
-      if (blob.size !== ticket.bytes || !checkTicketPdf(new Uint8Array(await blob.arrayBuffer()))) throw Error();
+      if (blob.size !== ticket.bytes || !checkDocumentPdf(new Uint8Array(await blob.arrayBuffer()))) throw Error();
       const { data: { session } } = await createClient().auth.getSession();
       if (signal.aborted || session?.user.id !== account) throw Error();
       savePdf(blob);
