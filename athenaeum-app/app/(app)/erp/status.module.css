@@ -34,8 +34,11 @@
 
 @container (max-width: 410px) {
   .icon { display: none; }
-  .check [role="status"] { grid-column: 1 / 3; }
-  .check button { align-self: start; }
+  .check [role="status"] { grid-area: 1 / 1 / 2 / -1; }
+  .meta { padding-inline-end: 50px; min-height: 44px; align-content: center; }
+  .check button { grid-area: 1 / 3; align-self: start; z-index: 1; }
+  .check h4 { margin-top: 8px; }
+  .check p { text-wrap: pretty; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
