@@ -1,5 +1,5 @@
-import { lstat, readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { lstat, open, readFile, rename, unlink } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 
 function digest(value) {
@@ -51,4 +51,24 @@ export async function loadCheckpoint(path, scope) {
   }
   if (value.scope !== scope) throw new Error("checkpoint_mismatch");
   return value;
+}
+
+// Same-directory replacement leaves the last verified delivery intact if
+// writing the new state fails or the process stops before rename.
+export async function saveCheckpoint(path, value) {
+  const temp = path + "." + randomUUID() + ".tmp";
+  let handle;
+  try {
+    handle = await open(temp, "wx", 0o600);
+    try {
+      await handle.writeFile(serialize(value));
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(temp, path);
+  } catch {
+    if (handle) await unlink(temp).catch(() => {});
+    throw new Error("checkpoint_write_failed");
+  }
 }
