@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { hasStaffAccess } from '@/lib/campus-access';
 import { useAuth } from '@/components/providers/AuthProvider';
 
 interface ModerationResource {
@@ -26,16 +27,16 @@ export default function ModerationPage() {
   const [attempt, refresh] = useState(0);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
-  const { user, profile, loading: authLoading, switchRole } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const supabase = createClient();
-  const canReview = profile?.role === 'admin' || profile?.role === 'faculty';
-  const key = JSON.stringify([activeTab, attempt, user?.id, profile?.role]);
+  const canReview = hasStaffAccess(user);
+  const key = JSON.stringify([activeTab, attempt, user?.id, canReview]);
   const [result, setResult] = useState<{ key: string; rows: ModerationResource[] | null }>();
   const loading = authLoading || result?.key !== key;
   const resources = result?.rows ?? [];
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || !canReview) return;
     const controller = new AbortController();
     const signal = controller.signal;
     async function fetchQueue() {
@@ -68,7 +69,7 @@ export default function ModerationPage() {
       if (!signal.aborted) setResult({ key, rows: null });
     });
     return () => controller.abort();
-  }, [activeTab, authLoading, key, supabase]);
+  }, [activeTab, authLoading, canReview, key, supabase]);
 
   const handleDecision = async (id: string, decision: 'approve' | 'reject' | 'archive') => {
     if (!user || !canReview || actionLoading) return;
@@ -93,6 +94,26 @@ export default function ModerationPage() {
       setActionLoading(null);
     }
   };
+
+  if (authLoading) return <p role="status">Checking access…</p>;
+  if (!canReview) {
+    return (
+      <section className="mx-auto mt-12 max-w-lg rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-6 sm:p-9">
+        <ShieldCheck aria-hidden className="mb-5 size-8 text-[var(--action)]" />
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">
+          {user ? 'Faculty access required' : 'Sign in to review submissions'}
+        </h1>
+        <p className="mt-3 leading-relaxed text-[var(--muted)]">
+          {user ? 'Your account can browse the Vault and submit resources. Only faculty and administrators can review submissions.'
+            : 'The review queue is available to faculty and administrators with a campus account.'}
+        </p>
+        <Link href={user ? '/browse' : '/auth?next=moderation'}
+          className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[var(--action)] px-5 font-semibold text-[var(--action-ink)]">
+          {user ? 'Browse the Vault' : 'Sign in'}
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-20">
@@ -129,25 +150,6 @@ export default function ModerationPage() {
           </button>
         </div>
       </div>
-
-      {/* Role Alert Banner if viewing as Student */}
-      {profile?.role === 'student' && (
-        <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-amber-400 flex-shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-amber-200">Faculty Role Required for Moderation Actions (F-14)</p>
-              <p className="text-[11px] text-slate-300">You are currently in Student Perspective. Switch to Faculty Perspective to approve, reject, or archive resources.</p>
-            </div>
-          </div>
-          <button
-            onClick={() => switchRole('faculty')}
-            className="btn-glass-primary px-4 py-1.5 text-xs font-bold whitespace-nowrap"
-          >
-            Switch to Faculty Perspective
-          </button>
-        </div>
-      )}
 
       {/* Tabs */}
       <div role="group" aria-label="Filter moderation queue" className="flex items-center p-1 rounded-2xl bg-[var(--panel)] border border-[var(--line)] w-fit max-w-full flex-wrap">

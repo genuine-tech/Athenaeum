@@ -101,6 +101,8 @@ function AuthForm() {
       <p>
         {register
           ? "New accounts start as students. Your campus administrator assigns faculty access."
+          : destination === "/moderation"
+            ? "Sign in with your faculty account to review submissions."
           : destination === "/profile"
             ? "Sign in to return to My Profile."
             : next === "upload"

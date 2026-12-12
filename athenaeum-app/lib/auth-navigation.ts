@@ -8,6 +8,7 @@ export function uploadSignInHref(subject: string) {
 }
 
 export function afterSignIn(destination: string | null, subject: string | null = null) {
+  if (destination === "moderation") return "/moderation";
   if (destination === "profile") return "/profile";
   if (destination === "upload") {
     const id = uploadSubjectId(subject);
