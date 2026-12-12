@@ -79,7 +79,7 @@ Athenaeum implements all 16 specifications defined in the engineering build stan
 | **F-11** | **Peer Quality Feedback Loop** | Real-time community voting system preventing duplicate votes and recalculating net utility scores instantly. |
 | **F-12** | **3D Knowledge Constellation Graph** | Real-time WebGL force-directed graph built with **Three.js / React Three Fiber**, mapping relational clusters between university subjects and peer resources. |
 | **F-13** | **Multimodal Voice-Driven Query Interface** | Hands-free audio querying integrated via the **Web Speech API**, offering real-time transcript streaming directly into the AI tutor prompt. |
-| **F-14** | **Faculty Moderation & Quarantine Gateway** | Administrative queue where professors review student uploads, examine AI confidence scores, and execute **Approve**, **Reject**, or **Quarantine** actions. |
+| **F-14** | **Faculty Moderation & Quarantine Gateway** | Administrative queue where professors review student uploads, examine AI confidence scores, and execute **Approve** or **Reject** actions. |
 | **F-15** | **Institutional Coverage Analytics Radar** | Executive dashboard displaying curriculum completeness percentages, coverage gaps, resource distribution charts, and a modal to introduce new accredited subjects. |
 | **F-16** | **Syllabus Version Tracking & Superseding** | Version control system allowing uploaders to mark newly submitted resources as **superseding an older edition**, automatically decaying the predecessor's freshness score. |
 
@@ -95,7 +95,7 @@ Athenaeum is designed around two primary academic personas:
 ├─────────────────────────────────────────┼─────────────────────────────────────────┤
 │ • Upload lecture notes, PYQs, and labs  │ • DUAL-ACCESS: All student capabilities │
 │ • Semantic concept search in Vault      │ • Review pending uploads in Moderation  │
-│ • Ask Athenaeum (Cited RAG Q&A)         │ • Verify, reject, or quarantine files   │
+│ • Ask Athenaeum (Cited RAG Q&A)         │ • Approve, reject, or archive files   │
 │ • Hands-free voice querying (Web Speech)│ • Inspect AI classification confidence  │
 │ • Generate summaries, quizzes, cards    │ • Audit Institutional Coverage Radar    │
 │ • Upvote/downvote and rate resources    │ • Identify and resolve syllabus gaps    │
@@ -116,16 +116,16 @@ flowchart TB
         UI["Quantum Liquid Glass UI\nTailwind CSS v4 + Framer Motion"]
         THREE["3D WebGL Engines\nThree.js Galaxy & Constellation Graph"]
         VOICE["Web Speech API\nReal-Time Audio Transcription"]
-        NAV["TopNavbar & NavigationDock\nF-01 Live Role Switcher"]
+        NAV["TopNavbar & NavigationDock\nF-01 Account navigation"]
     end
 
     subgraph API["Application & Serverless Tier (Edge & Node.js)"]
-        AUTH_SYNC["/api/auth/sync-profile\nAuto-Confirm & Service Role Sync"]
+        AUTH_SYNC["/api/auth/sync-profile\nAuthenticated name updates"]
         INGEST["/api/resources/upload\nMulti-Format Sanitization (25MB)"]
         PROC["/api/resources/[id]/process\nBackground AI Orchestrator"]
         SEARCH["/api/search/semantic\nCosine Vector Retrieval"]
         CHAT["/api/chat\nMulti-Turn Grounded RAG"]
-        MOD["/api/resources/[id]/approve\nGovernance & Quarantine Gate"]
+        MOD["/api/resources/[id]/approve\nFaculty decisions and archiving"]
         AIDS["/api/resources/[id]/generate-aid\nSummary, Quiz & 3D Flashcards"]
     end
 
@@ -172,7 +172,7 @@ flowchart TB
 4. **Storage & Trigger**: File uploads to Supabase Storage; `/api/resources/[id]/process` is triggered.
 5. **AI Classification**: Gemini 2.5 Flash reads content, assigns tags (`Backpropagation`, `Neural Networks`), estimates academic year, and checks academic validity.
 6. **Chunking & Embedding**: Text is chunked into logical units, embedded into **768-dimensional vectors**, and indexed into `resource_chunks`.
-7. **Status Routing**: Faculty uploads are published immediately (`status: ready`); student uploads are routed to the **Faculty Moderation Queue** (`status: pending_approval`).
+7. Academic uploads with classification confidence of at least 0.6 publish automatically. Low-confidence submissions and processing failures go to faculty review.
 
 ### Journey B: Grounded RAG Tutoring with Voice Query (F-05, F-13)
 1. **Query Input**: Student types or uses the **Microphone Voice Button** to ask: *"What are the four necessary conditions for deadlock in Operating Systems?"*
@@ -225,12 +225,12 @@ Follow this scripted walkthrough when presenting Athenaeum to the judge:
 
 ### Step 5: Faculty Moderation & Institutional Radar (1 Minute)
 - **What to Show**:
-  - Look at the top navbar: Click the **Perspective Switcher** and select **"Faculty View"**.
+  - Switch to the separate browser profile signed in with a faculty account.
   - Navigate to **Moderation (`/moderation`)**:
-    - Show the student submissions in the queue (*Distributed Systems Raft Notes*).
-    - Click **"Approve"**: Show the item transition into the public vault.
+    - Check Pending and Needs review. If both are empty, show All resources.
+    - With an authorized test submission, demonstrate approval and verify that the resource appears in the Vault.
   - Navigate to **Analytics (`/analytics`)**:
-    - Show the institutional coverage radar, subject distribution bars, and the **"Add New Subject"** button.
+    - Show the institutional coverage radar, subject distribution bars, and the **Add subject** button.
 
 ---
 

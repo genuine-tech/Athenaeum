@@ -145,7 +145,7 @@ Athenaeum implements 16 core platform specifications alongside a full campus ope
 | **F-11** | **Peer Quality Feedback Loop** | Real-time community upvote/downvote system preventing duplicate votes and recalculating net utility scores instantly. | `/resources/[id]` |
 | **F-12** | **3D Knowledge Constellation** | Real-time WebGL force-directed graph built with **Three.js / React Three Fiber**, mapping relational clusters between university subjects and peer notes. | `/browse` |
 | **F-13** | **Voice-Driven Query Interface** | Hands-free audio querying integrated via the browser's native **Web Speech API**, streaming transcripts directly into the AI tutor prompt. | `/chat` |
-| **F-14** | **Faculty Moderation Gateway** | Administrative queue where professors review student uploads, inspect AI confidence scores, and execute **Approve**, **Reject**, or **Quarantine** actions. | `/moderation` |
+| **F-14** | **Faculty Moderation Gateway** | Administrative queue where professors review student uploads, inspect AI confidence scores, and execute **Approve** or **Reject** actions. | `/moderation` |
 | **F-15** | **Coverage Analytics Radar** | Executive dashboard displaying curriculum completeness percentages, coverage gaps, resource distribution charts, and subject creation modals. | `/analytics` |
 | **F-16** | **Syllabus Version Tracking** | Version control system allowing uploaders to mark newly submitted resources as **superseding an older edition**, automatically decaying predecessor scores. | `/upload` |
 
@@ -156,8 +156,12 @@ Athenaeum implements 16 core platform specifications alongside a full campus ope
 | **Smart Attendance System** | Lecture slot-based attendance marking by faculty (`present`, `absent`, `late`, `excused`) with real-time student percentage analytics. | `/attendance` |
 | **Placement & Career Drives** | Comprehensive placement portal tracking campus recruitment drives, eligibility criteria (CGPA, branches), CTC packages, and student application pipelines. | `/placement` |
 | **Interactive Timetable** | Departmental slot schedule mapping subjects, timings, lecture halls, and designated professors across semesters. | `/erp` |
-| **Academic Grades & CGPA** | Student internal assessments, end-term marks, credit weightings, and cumulative grade point average tracking. | `/erp` |
+| **Course results** | Published marks, grades and credits by semester. The GPA planner uses guest examples only. | `/erp` |
 | **Institutional Notices** | College-wide urgent circular broadcasting categorized by exams, placements, events, and academic notices. | `/erp` |
+
+Signed-in campus views use Supabase records. Guests can explore sample data. The university fee system, exam ticket service and library circulation system are not connected. Applications are campus records pending review. There is no external recruiter submission or automatic grade eligibility decision.
+
+Faculty rosters match a subject’s department and semester to the student profile. This assumes a shared cohort. It does not establish official enrollment. Late marks count as attended and excused sessions are excluded. Roll calls use the Asia/Kolkata calendar and reject repeat submissions for a saved slot.
 
 ---
 
@@ -171,7 +175,7 @@ flowchart TB
         UI["Quantum Liquid Glass UI\nTailwind CSS v4 + Framer Motion"]
         THREE["3D WebGL Engines\nThree.js Galaxy & Constellation Graph"]
         VOICE["Web Speech API\nReal-Time Speech-to-Text"]
-        NAV["TopNavbar & NavigationDock\nF-01 Live Perspective Switcher"]
+        NAV["TopNavbar & NavigationDock\nF-01 Account navigation"]
     end
 
     subgraph API["Serverless API Tier (Next.js App Router)"]
@@ -180,7 +184,7 @@ flowchart TB
         PROC["/api/resources/[id]/process\nAsync AI Pipeline Orchestrator"]
         SEARCH["/api/search/semantic\nCosine Vector Retrieval"]
         CHAT["/api/chat\nMulti-Turn Grounded RAG"]
-        MOD["/api/resources/[id]/approve\nGovernance & Quarantine Gate"]
+        MOD["/api/resources/[id]/approve\nFaculty decisions and archiving"]
         AIDS["/api/resources/[id]/generate-aid\nSummary, Quiz & 3D Flashcards"]
         ERP["/api/erp & /api/attendance\nPlacement & Attendance Services"]
     end
@@ -251,10 +255,10 @@ sequenceDiagram
     
     API->>DB: Bulk inserts into `resource_chunks` with pgvector
     API->>DB: Updates resource metadata & status:
-    alt Uploaded by Faculty
+    alt Academic content with confidence at least 0.6
         API->>DB: Set status = 'ready' (Auto-Published)
-    else Uploaded by Student
-        API->>DB: Set status = 'pending_approval' (Routes to Moderation Queue)
+    else Low confidence or non-academic content
+        API->>DB: Set status = 'needs_review' (Routes to Moderation Queue)
     end
     API-->>UI: Ingestion completed successfully
 ```
@@ -303,16 +307,17 @@ To safeguard institutional credibility, peer uploads undergo a verification loop
 ```mermaid
 flowchart TD
     SUBMISSION["Student submits Study Material / Notes"] --> INGEST["Automated AI Classification & Vectorization"]
-    INGEST --> STATUS_PENDING["Status: 'pending_approval'\nPlaced in Faculty Quarantine"]
+    INGEST -->|Needs review| STATUS_PENDING["Awaiting faculty review"]
+    INGEST -->|Confident academic classification| APPROVED
     
     STATUS_PENDING --> QUEUE["Faculty Moderation Dashboard (/moderation)"]
     QUEUE --> REVIEW{"Professor Reviews Resource\n(AI Confidence, Tags, Content)"}
     
     REVIEW -->|"Approve"| APPROVED["Status: 'ready'\nPublished to Public Knowledge Vault"]
-    APPROVED --> REPUTATION["Reputation Multiplier Applied (1.5x)\nCoverage Radar Updated"]
+    APPROVED --> COVERAGE["Visible in Vault and analytics"]
     
-    REVIEW -->|"Quarantine / Reject"| REJECTED["Status: 'quarantined' / 'rejected'\nFlagged with Reason Notes"]
-    REJECTED --> NOTIFIED["Uploader notified to rectify or appeal"]
+    REVIEW -->|"Reject"| REJECTED["Status flagged"]
+    REJECTED --> HIDDEN["Excluded from public results"]
 
     style SUBMISSION fill:#1e293b,stroke:#64748b,color:#fff
     style QUEUE fill:#0f172a,stroke:#3b82f6,color:#fff
@@ -332,16 +337,16 @@ Apply `0005_faculty_access.sql` after the core schema and grants. New accounts s
 ├──────────────────────────────────────────┼──────────────────────────────────────────┤
 │ • Upload lecture notes, PYQs, and labs   │ • Complete dual-access to student tools  │
 │ • Semantic concept search in Vault       │ • Review pending uploads in Moderation   │
-│ • Ask Athenaeum (Cited RAG Q&A)          │ • Verify, quarantine, or archive files   │
+│ • Ask Athenaeum (Cited RAG Q&A)          │ • Review, reject, or archive resources   │
 │ • Voice-driven audio questioning (Mic)   │ • Inspect AI classification confidence   │
 │ • Generate summaries, quizzes, cards     │ • Audit Institutional Coverage Radar     │
 │ • Community upvoting / downvoting        │ • Identify and resolve syllabus gaps     │
 │ • Explore 3D Knowledge Constellation     │ • Create new accredited subjects         │
-│ • Track attendance, grades & placements  │ • Mark student attendance & post notices │
+│ • Track attendance, grades & placements  │ • Record attendance by course and slot   │
 └──────────────────────────────────────────┴──────────────────────────────────────────┘
 ```
 
-> **Live Demo Perspective Switcher**: Presenters and judges can instantly toggle between **Student Mode** and **Faculty Mode** using the top-right perspective selector without logging out or re-authenticating.
+> Use separate browser profiles to demonstrate the student and faculty journeys. The faculty account can open Moderation from the navigation menu.
 
 ---
 
@@ -464,6 +469,7 @@ Run the SQL migration scripts located in `supabase/migrations/` inside your Supa
 1. `supabase/migrations/0001_init.sql` (Core schemas, pgvector extension, RLS, functions)
 2. `supabase/migrations/0002_erp_features.sql` (Attendance, Placements, Timetable, Grades, Notices)
 3. `supabase/migrations/0003_data_api_grants.sql` (Explicit Data API permissions for server and browser queries)
+4. `supabase/migrations/0005_faculty_access.sql` (Administrator-assigned roles and student signup defaults)
 
 ### 5. Optional Academic Demo Data
 
@@ -534,7 +540,7 @@ Follow this 5-minute presentation script when demonstrating Athenaeum to evaluat
 
 Athenaeum adheres to enterprise institutional governance standards:
 - **Supabase Row-Level Security (RLS)**: Enforces strict data access rules at the PostgreSQL layer. Students can view approved resources; faculty can inspect quarantined submissions.
-- **Quarantine Gateway**: Student uploads are automatically placed into `status = 'pending_approval'`, requiring explicit faculty sign-off prior to vault indexing.
+- **Review queue** covers low-confidence or non-academic classifications, processing errors and pending submissions. Only staff can approve or reject them.
 - **Input Validation & Sanitization**: Comprehensive client and server-side validation rejecting files over 25MB or unauthorized MIME types.
 - **Quality-Weighted Reputation**: Sybil-resistant voting mechanisms prevent double-voting and weight faculty endorsements with a 1.5x score multiplier.
 
@@ -565,7 +571,7 @@ Athenaeum/
     │   ├── api/                   # Serverless API routes
     │   │   ├── analytics/         # Coverage metrics & gap detection
     │   │   ├── attendance/        # Attendance slot marking
-    │   │   ├── auth/              # Profile sync & role provisioning
+    │   │   ├── auth/              # Signed-in profile name updates
     │   │   ├── chat/              # Gemini RAG answer synthesis
     │   │   ├── erp/               # Timetables, drives, grades endpoints
     │   │   ├── placement/         # Job applications & drive management
