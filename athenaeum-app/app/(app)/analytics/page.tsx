@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
+import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/AuthProvider';
 
 import { isAnalyticsOverview, type AnalyticsOverviewData } from "@/lib/analytics-overview";
@@ -85,15 +86,16 @@ export default function AnalyticsPage() {
     setSubjectSuccess(false);
 
     try {
+      const { data: { session } } = await createClient().auth.getSession();
+      if (!session || session.user.id !== user.id) throw Error('Please sign in again.');
       const res = await fetch('/api/subjects', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
         body: JSON.stringify({
           name: newSubjectName.trim(),
           code: newSubjectCode.trim() || null,
           department: newSubjectDept,
           semester: Number(newSubjectSem),
-          user_id: user.id,
         }),
       });
 

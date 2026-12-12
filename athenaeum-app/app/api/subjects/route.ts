@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
 // F-15: Subject/Taxonomy Creation
 // GET — list all subjects
@@ -28,9 +28,11 @@ export async function POST(request: NextRequest) {
   const supabase = createServiceClient();
 
   try {
-    const { name, code, department, semester, user_id } = await request.json();
+    const user = await requestUser(request, supabase);
+    if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+    const { name, code, department, semester } = await request.json().catch(() => ({}));
 
-    if (!name) {
+    if (typeof name !== 'string' || !name.trim()) {
       return NextResponse.json({ error: 'Subject name is required' }, { status: 400 });
     }
 
@@ -38,7 +40,7 @@ export async function POST(request: NextRequest) {
     const { data: profile } = await supabase
       .from('profiles')
       .select('role')
-      .eq('id', user_id)
+      .eq('id', user.id)
       .single();
 
     if (!profile || !['faculty', 'admin'].includes(profile.role)) {
@@ -61,7 +63,7 @@ export async function POST(request: NextRequest) {
 
     const { data, error } = await supabase
       .from('subjects')
-      .insert({ name, code, department, semester, created_by: user_id })
+      .insert({ name, code, department, semester, created_by: user.id })
       .select()
       .single();
 
