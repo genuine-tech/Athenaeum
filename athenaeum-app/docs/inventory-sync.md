@@ -25,6 +25,7 @@ Run from `athenaeum-app` with Node 22.21 or a compatible newer runtime, installe
 | `LIBRARY_SYNC_FILE` or `LIBRARY_SYNC_URL` | Exactly one source, as described above |
 | `LIBRARY_SYNC_TOKEN` | Optional credential for the configured HTTPS source only |
 | `LIBRARY_SYNC_MAX_ADD` | Maximum additions in one transaction, 1–200. Defaults to 20. |
+| `LIBRARY_SYNC_CHECKPOINT` | Optional absolute path ending in `.inventory.json` on persistent local storage. Enables full export checks across restarts. |
 | `LIBRARY_SYNC_SECONDS` | Base delay after a completed cycle in watch mode, 60–86400 seconds. Defaults to 900. |
 
 ## Operation
@@ -38,7 +39,29 @@ Run from `athenaeum-app` with Node 22.21 or a compatible newer runtime, installe
 
 Use a single scheduling method per feed. The watch loop waits for each cycle to finish. Repeated failures double the wait up to eight times the base delay. A successful check resets it. Ctrl+C or SIGTERM stops subsequent cycles. An in-flight database operation may complete.
 
-The worker writes JSON lines to stdout. `current` means every submitted copy is registered, `preview` reports proposed additions and `applied` reports confirmed inserts. `copies` counts additions, `editions` counts new editions and `skipped` counts matched copies. After the first successful applied or current cycle, `absentSincePrevious` counts accessions missing from the preceding successful delivery in the same process. A restart clears that comparison.
+The worker writes JSON lines to stdout. `current` means every submitted copy is registered, `preview` reports proposed additions and `applied` reports confirmed inserts. `copies` counts additions, `editions` counts new editions and `skipped` counts matched copies. With no checkpoint configured, after the first successful applied or current cycle, `absentSincePrevious` counts accessions missing from the preceding successful delivery in the same process. A restart clears that comparison.
+
+## Protect a complete export across restarts
+
+Use this option for a cumulative list of copies. A rotating batch or a list that excludes books during checkout will trigger the omission check. Use a distinct checkpoint for each stable batch. Every worker for the same batch must use the same path and setting. Omitting the setting selects ordinary additive sync.
+
+1. Set `LIBRARY_SYNC_CHECKPOINT` to a new file path such as `/var/lib/athenaeum/science.inventory.json`. Use an existing private directory outside the web root and repository on a persistent local disk. The worker needs exclusive creation and atomic rename support.
+2. Run `npm run sync:library`. Verify the first export is complete against the library's own records. The worker cannot detect omissions in the first delivery.
+3. Run `npm run sync:library -- --apply --initialize` once. This can insert copies. It records membership only after the database confirms the delivery. Initialization refuses an existing checkpoint and cannot run in watch mode.
+4. Schedule `npm run sync:library -- --apply` or run the watcher with `--apply --watch`. Leave initialization out of the schedule. Preview remains read-only.
+
+`baselineCopies` counts previously confirmed accessions at the start of a check. A zero on preview indicates no baseline. `absentSincePrevious` counts omissions even if new rows keep the total unchanged. An incomplete export blocks the entire write. Reordering is harmless. Neither a withdrawal nor an external loan can be inferred from a missing row.
+
+State contains hashes of the source and database identity and of each accession. The checksum catches accidental corruption. Restrict directory access because hashes of predictable copy numbers can be guessed. A change of source path, full URL or database requires a separate reviewed baseline. Rotating a bearer token does not change the identity.
+
+### Checkpoint recovery
+
+- **incomplete** — Restore the missing rows and replay. For an intentional scope change, stop the old schedule, reconcile the inventory and initialize a new path. Existing stock stays registered.
+- **checkpoint_missing** or **checkpoint_exists** — Check the path, storage mount and initialization flag. Restore the last verified state if it was lost. Never initialize automatically on a missing mount.
+- **unresolved_delivery** — A prior write may have succeeded. Restore the complete attempted export, including the pending copies. Run apply again, with initialization only if the first baseline is still absent. The worker checks the database before retrying and skips existing copies.
+- **checkpoint_invalid** or **checkpoint_mismatch** — Confirm the source, database and state file. Restore a matching verified backup. Keep the adjacent `.pending` file with the checkpoint until reconciliation succeeds.
+- **checkpoint_busy** or **checkpoint_unlock_failed** — Wait for the other writer. After a crash, confirm all writers have stopped before removing a stale `.lock` file. The worker never expires a lock automatically.
+- **checkpoint_unavailable** or **checkpoint_write_failed** — Check disk space and permissions. A database write may already have succeeded. Preserve pending state and replay the complete delivery.
 
 ## Recovery
 
