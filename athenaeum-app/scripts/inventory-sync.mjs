@@ -1,0 +1,33 @@
+import { validateInventoryCsv } from "../lib/inventory-csv.ts";
+import { inventoryTotals } from "../lib/inventory.ts";
+
+// Recompute the plan every cycle, including for unchanged files. Database
+// changes or a lost commit response can invalidate a local file checksum.
+export async function synchronize({ read, rpc, apply = false, maxAdd = 200 }) {
+  const text = await read();
+  const { inputs, issues } = validateInventoryCsv(text);
+  const blocked = problems => ({ state: "blocked", issues: problems });
+  if (issues.length) return blocked(issues);
+  const plan = await rpc(inputs, null);
+  if (plan.state === "issues") return blocked(plan.issues);
+  if (plan.state === "forbidden") return { state: "forbidden" };
+  if (plan.state !== "review" || plan.entries?.length !== inputs.length ||
+      !/^[a-f0-9]{64}$/.test(plan.revision) ||
+      plan.entries.some((item, i) => item.accession !== inputs[i].accession ||
+        !["skip", "add", "create"].includes(item.action))) throw new Error("invalid_plan");
+  const totals = inventoryTotals(plan.entries);
+  if (!totals.copies) return { state: "current", ...totals };
+  if (!apply) return { state: "preview", ...totals };
+  if (!Number.isInteger(maxAdd) || maxAdd < 1 || maxAdd > 200 || totals.copies > maxAdd)
+    return { state: "limit", ...totals };
+
+  // Only write the exact file we planned. The database checks the revision
+  // again under a transaction lock before inserting any copies.
+  if (text !== await read()) return { state: "source_changed" };
+  const result = await rpc(inputs, plan.revision);
+  if (result.state === "issues") return blocked(result.issues);
+  if (["changed", "forbidden"].includes(result.state)) return { state: result.state };
+  if (result.state !== "applied" || result.added !== totals.copies)
+    throw new Error("unconfirmed_write");
+  return { state: "applied", ...totals };
+}
