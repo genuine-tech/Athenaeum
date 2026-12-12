@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Check, Search } from "lucide-react";
+import { matchesIsbn } from "@/lib/isbn.mjs";
 import { inventoryTotals, type StockPlan } from "@/lib/inventory";
 import s from "./inventory.module.css";
 
@@ -19,7 +20,7 @@ export default function InventoryReview({ plan, source, manual, busy, back, save
   const { copies, editions, skipped } = inventoryTotals(plan.entries);
   const term = query.trim().toLowerCase();
   const entries = plan.entries.filter(row =>
-    [row.accession, row.title, row.isbn, status[row.action]].join(" ").toLowerCase().includes(term));
+    matchesIsbn(row.isbn, term) || [row.accession, row.title, row.isbn, status[row.action]].join(" ").toLowerCase().includes(term));
   const label = copies === 1 ? "Register 1 copy" : "Register " + copies + " copies";
 
   return (

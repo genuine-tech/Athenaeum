@@ -33,3 +33,15 @@ test("only absolute, credential-free HTTPS links are offered to readers", () => 
     assert.equal(readingLink(url), null);
   assert.equal(readingLink("https://opendatastructures.org"), "https://opendatastructures.org/");
 });
+
+test("both printed ISBN forms find the same edition after import", () => {
+  const canonical = { title: "Physics", isbn: "9780804429573" };
+  const legacy = { title: "Physics", isbn: "0-8044-2957-X" };
+  for (const book of [canonical, legacy]) {
+    for (const query of ["ISBN-10: 0-8044-2957-X", "080442957x", "978–0–8044–2957–3", "ISBN 9780804429573"]) {
+      assert.ok(matchesBook(book, query), query);
+    }
+  }
+  assert.equal(matchesBook(canonical, "0804429579"), false);
+  assert.equal(matchesBook(legacy, "9790804429573"), false);
+});

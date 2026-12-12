@@ -1,3 +1,4 @@
+import { editionNumbers } from "./isbn.mjs";
 import { parse } from "csv-parse/sync";
 
 export const maxInventoryRows = 200;
@@ -75,27 +76,6 @@ export type InventoryInput = { line: number; accession: string } & (
   | { book_id: string }
   | PrintEdition
 );
-
-// Store a single 13-digit key per edition. Match older catalogue records by
-// the equivalent 10-digit key too, including a possible X check character.
-function editionNumbers(value: string) {
-  const code = value.replace(/[- ]/g, "").toUpperCase();
-  const short = /^\d{9}[\dX]$/.test(code);
-  if (!short && !/^97[89]\d{10}$/.test(code)) return null;
-
-  const base = short ? "978" + code.slice(0, 9) : code.slice(0, 12);
-  const check = [...base].reduce((total, n, i) => total + Number(n) * (i % 2 ? 3 : 1), 0);
-  const isbn = base + ((10 - check % 10) % 10);
-  let isbn10: string | null = null;
-  if (base.startsWith("978")) {
-    const digits = base.slice(3);
-    const sum = [...digits].reduce((total, n, i) => total + Number(n) * (10 - i), 0);
-    const last = (11 - sum % 11) % 11;
-    isbn10 = digits + (last === 10 ? "X" : String(last));
-  }
-  if (code !== (short ? isbn10 : isbn)) return null;
-  return { isbn, isbn10 };
-}
 
 const limits: Record<Column, number> = {
   accession: 80, book_id: 36, isbn: 32, title: 300, authors: 300,

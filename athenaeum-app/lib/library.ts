@@ -1,3 +1,5 @@
+import { matchesIsbn } from "./isbn.mjs";
+
 export type LibraryBook = {
   id: string;
   title: string;
@@ -54,9 +56,7 @@ export function readingLink(value: string | null): string | null {
 
 export function matchesBook(book: LibraryBook, query: string) {
   const normalized = query.trim().toLowerCase();
-  const isbn = book.isbn?.replace(/[\s-]/g, "").toLowerCase();
-  const digits = normalized.replace(/[\s-]/g, "");
-  if (/^\d+[0-9x]*$/.test(digits) && isbn?.includes(digits)) return true;
+  if (matchesIsbn(book.isbn, normalized)) return true;
   const fields = [book.title, book.authors, book.category, book.course_code,
     book.isbn, book.call_no, book.rack].join(" ").toLowerCase();
   return normalized.split(/\s+/).every(word => fields.includes(word));
