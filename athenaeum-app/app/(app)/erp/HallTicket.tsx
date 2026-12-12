@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { downloadText, recordDate } from "./recordUtils";
 import {
   Armchair,
@@ -122,7 +123,7 @@ export default function HallTicket({
     return (
       <div className={styles.empty} role="status">
         <Ticket aria-hidden="true" />
-        <p>No hall ticket is available.</p>
+        <Link href="/auth?next=hall-ticket">Sign in to check your hall ticket</Link>
       </div>
     );
   }
@@ -170,6 +171,9 @@ export default function HallTicket({
             <p className={styles.sessionName}>{record.sessionName}</p>
           )}
           <p className={styles.notice}>{sampleNotice}</p>
+          <Link className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4 print:hidden" href="/auth?next=hall-ticket">
+            Sign in to check your hall ticket
+          </Link>
         </header>
 
         <dl className={styles.venue}>
