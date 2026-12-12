@@ -20,7 +20,10 @@ export default function InventoryJobStatus({ account }: { account: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    let running = false;
     async function load() {
+      if (running || controller.signal.aborted) return;
+      running = true;
       try {
         const res = await campusRequest("/api/library/inventory", account, {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
@@ -30,10 +33,21 @@ export default function InventoryJobStatus({ account }: { account: string }) {
         if (!controller.signal.aborted) setResponse({ attempt, latest, failed: false });
       } catch {
         if (!controller.signal.aborted) setResponse({ attempt, latest: null, failed: true });
+      } finally {
+        running = false;
       }
     }
-    void load();
-    return () => controller.abort();
+    function updateIfVisible() {
+      if (document.visibilityState === "visible") void load();
+    }
+    updateIfVisible();
+    const timer = window.setInterval(updateIfVisible, 60000);
+    document.addEventListener("visibilitychange", updateIfVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateIfVisible);
+      controller.abort();
+    };
   }, [account, attempt]);
 
   const latest = response?.latest;
