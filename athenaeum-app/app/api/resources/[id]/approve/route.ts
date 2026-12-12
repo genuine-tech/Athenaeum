@@ -1,3 +1,4 @@
+import { hasStaffAccess } from '@/lib/campus-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
@@ -14,22 +15,15 @@ export async function POST(
     const user = await requestUser(request, supabase);
     if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
     const body = await request.json().catch(() => ({}));
-    const decision = body.decision;
+    const decision = body?.decision;
     const userId = user.id;
-    const reason = body.reason;
+    const reason = body?.reason;
 
     if (!decision || !['approve', 'reject', 'archive'].includes(decision)) {
       return NextResponse.json({ error: 'Decision must be approve, reject, or archive' }, { status: 400 });
     }
 
-    // Verify user role (faculty/admin)
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .single();
-
-    if (!profile || !['faculty', 'admin'].includes(profile.role)) {
+    if (!hasStaffAccess(user)) {
       // Check if archiving own resource
       if (decision === 'archive') {
         const { data: resource } = await supabase

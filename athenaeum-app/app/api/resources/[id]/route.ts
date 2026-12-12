@@ -1,5 +1,6 @@
+import { hasStaffAccess } from '@/lib/campus-access';
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient, requestUser } from '@/lib/supabase/server';
 
 // GET /api/resources/[id] - Fetch single resource details
 export async function GET(
@@ -40,23 +41,11 @@ export async function DELETE(
   const supabase = createServiceClient();
 
   try {
-    const authHeader = request.headers.get('authorization');
-    let userId: string | null = null;
-    let userRole = 'student';
-
-    if (authHeader) {
-      const token = authHeader.replace('Bearer ', '');
-      const { data: { user } } = await supabase.auth.getUser(token);
-      if (user) {
-        userId = user.id;
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .single();
-        userRole = profile?.role || 'student';
-      }
-    }
+    const user = await requestUser(request, supabase);
+    const serviceKey = request.headers.get('x-service-key');
+    const isService = !!serviceKey && serviceKey === process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!user && !isService)
+      return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
 
     // Fetch resource to get file_url and uploader_id
     const { data: resource, error: fetchError } = await supabase
@@ -69,13 +58,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'Resource not found' }, { status: 404 });
     }
 
-    // Verify ownership or faculty/admin rights (or if service key is used)
-    const serviceKey = request.headers.get('x-service-key');
-    const isService = serviceKey === process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const isOwner = userId && userId === resource.uploader_id;
-    const isStaff = ['faculty', 'admin'].includes(userRole);
-
-    if (!isService && !isOwner && !isStaff) {
+    const isOwner = user && user.id === resource.uploader_id;
+    if (!isService && !isOwner && !hasStaffAccess(user)) {
       return NextResponse.json({ error: 'Unauthorized to delete this resource' }, { status: 403 });
     }
 
