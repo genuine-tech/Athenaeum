@@ -34,11 +34,14 @@ function Reference({ id }: { id: string }) {
   );
 }
 
-export default function ReaderShelf({ data, busy, perform, refresh }: {
+export default function ReaderShelf({ data, busy, perform, refresh, watching, delayed, onWatch }: {
   data: LibrarySnapshot;
   busy: boolean;
   perform: (action: LibraryAction) => void;
   refresh: () => void;
+  watching: boolean;
+  delayed: boolean;
+  onWatch: (value: boolean) => void;
 }) {
   const holds = data.items.filter(item => item.pickup).length;
   return (
@@ -53,6 +56,15 @@ export default function ReaderShelf({ data, busy, perform, refresh }: {
         <button className={s.action} type="button" onClick={refresh} disabled={busy}>
           <RefreshCw aria-hidden="true" /> Refresh
         </button>
+      </div>
+      <div className={sheet.monitor}>
+        <label className={s.check}>
+          <input type="checkbox" checked={watching} onChange={event => onWatch(event.target.checked)} />
+          Refresh availability every minute
+        </label>
+        {watching && <span role="status" className={delayed ? s.error : undefined}>
+          {delayed ? "Update delayed. Retrying automatically." : "While this tab is visible"}
+        </span>}
       </div>
       {data.items.length > 0 && (
         <ul className={s.loanList} role="list">

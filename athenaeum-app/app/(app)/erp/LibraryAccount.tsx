@@ -24,9 +24,14 @@ export default function LibraryAccount({ account }: { account: string }) {
   const active = useRef<AbortController | null>(null);
   const feedback = useRef<HTMLDivElement>(null);
 
+  const [watchStock, setWatchStock] = useState(false);
+  const [stockDelayed, setStockDelayed] = useState(false);
+  const poll = useRef<AbortController | null>(null);
   const inventoryRefresh = useRef(false);
   const sync = useCallback(async function synchronize(action?: LibraryAction, afterImport = false) {
     if (active.current) return false;
+    // Writes and explicit refreshes take priority over a passive catalogue read.
+    poll.current?.abort();
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
@@ -58,7 +63,10 @@ export default function LibraryAccount({ account }: { account: string }) {
       if (response.status === 401 || response.status === 403) keepReceipt = false;
       if (!response.ok) throw new Error();
       const result: LibrarySnapshot = await response.json();
-      if (!signal.aborted) setData(result);
+      if (!signal.aborted) {
+        setData(result);
+        setStockDelayed(false);
+      }
       loaded = true;
     } catch {
       if (!signal.aborted) {
@@ -97,6 +105,43 @@ export default function LibraryAccount({ account }: { account: string }) {
     };
   }, [sync]);
 
+  const canWatch = watchStock && !!data;
+  useEffect(() => {
+    if (!canWatch) return;
+    async function checkStock() {
+      if (document.hidden || active.current || poll.current) return;
+      const controller = new AbortController();
+      poll.current = controller;
+      try {
+        const response = await campusRequest("/api/library", account, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 401 || response.status === 403) {
+          setData(null);
+          setNotice({ text: "Sign in again to check your shelf.", error: true });
+          return;
+        }
+        if (!response.ok) throw new Error();
+        const snapshot: LibrarySnapshot = await response.json();
+        if (!controller.signal.aborted) {
+          setData(snapshot);
+          setStockDelayed(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setStockDelayed(true);
+      } finally {
+        if (poll.current === controller) poll.current = null;
+      }
+    }
+    const timer = window.setInterval(checkStock, 60000);
+    return () => {
+      clearInterval(timer);
+      poll.current?.abort();
+      poll.current = null;
+    };
+  }, [account, canWatch]);
+
   // Reconcile an open shelf when a pickup expires or a due date changes in India.
   // The server remains authoritative even if this device has a skewed clock.
   useEffect(() => {
@@ -118,7 +163,9 @@ export default function LibraryAccount({ account }: { account: string }) {
       {!data && !busy && <button className={s.action} onClick={() => void sync()}>Retry library</button>}
       {data && (
         <>
-          <ReaderShelf data={data} busy={busy} perform={sync} refresh={() => void sync()} />
+          <ReaderShelf data={data} busy={busy} perform={sync} refresh={() => void sync()}
+            watching={watchStock} delayed={stockDelayed}
+            onWatch={value => { setWatchStock(value); setStockDelayed(false); }} />
           {data.staff && <LibraryDesk busy={busy} perform={sync} />}
           {data.canImport && (
             <LibraryInventory account={account} catalog={data.catalog} refresh={() => {

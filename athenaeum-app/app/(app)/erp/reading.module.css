@@ -131,3 +131,18 @@
   .shelfTop p { grid-column: 1 / -1; }
   .shelfTop button { grid-column: 2; grid-row: 1; }
 }
+
+.monitor {
+  margin: 0 clamp(12px, 2.5vw, 20px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.monitor label { font-weight: 600; }
+.monitor input { flex: none; }
+.monitor span { padding-block: 6px; }
+.monitor span:not([class]) { color: var(--muted); }
