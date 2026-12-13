@@ -2,7 +2,7 @@ import { recordDate } from "@/lib/academic-records";
 import { NextResponse } from "next/server";
 import { hasStaffAccess } from "@/lib/campus-access";
 import { createServiceClient, requestUser } from "@/lib/supabase/server";
-import { isKind } from "@/lib/record-editor";
+import { isKind, recordInput } from "@/lib/record-editor";
 import { uploadSubjectId } from "@/lib/upload-subject";
 import { inCohort } from "@/lib/attendance-register";
 
@@ -59,5 +59,28 @@ export async function GET(request: Request) {
     return reply({ courses, students, rows: records.data });
   } catch {
     return reply({ error: "Records could not be loaded. Try again." }, 503);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const access = await staff(request);
+    if (access instanceof Response) return access;
+    const input = recordInput(await request.json().catch(() => null));
+    if (!input) return reply({ error: "Check the required fields, marks and time range." }, 400);
+    const { data, error } = await access.db.rpc("save_academic_record", {
+      actor: access.user.id, kind: input.kind, target: input.id,
+      expected: input.revision, fields: input.fields,
+    });
+    if (error?.code === "42501") return reply({ error: "Faculty access required." }, 403);
+    if (error?.code === "23P01") return reply({ error: "That class overlaps another booking for the room, instructor or cohort." }, 409);
+    if (error?.code === "22023") return reply({ error: "The course or roster changed. Reload the register." }, 422);
+    if (error?.code === "23505" || (!error && !data)) {
+      return reply({ error: "This record changed or already exists. Reload before editing." }, 409);
+    }
+    if (error) throw error;
+    return reply({ id: data, revision: input.revision + 1 }, input.revision ? 200 : 201);
+  } catch {
+    return reply({ error: "Save could not be confirmed. Reload to check the record." }, 503);
   }
 }
