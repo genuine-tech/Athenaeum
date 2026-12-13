@@ -12,7 +12,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 6. Student services | Complete | Verify issued documents, fee statements and placement applications with authorized records |
 | 7. Frontend consistency | Complete | Review primary student and staff journeys, typography, themes, navigation and empty states |
 | 8. Accessibility and performance | Complete | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
-| 9. Release testing | Open | Automated end-to-end checks on a fresh deployment, permissions, errors and backup recovery |
+| 9. Release testing | Complete | Automated end-to-end checks on a fresh deployment, permissions, errors and backup recovery |
 | 10. Deployment and handoff | Open | Verify deployed URL, environment, migration order, operating instructions and demo walkthrough |
 
 ## Scope and dependencies
@@ -108,4 +108,14 @@ The local production build passed 108 automated tests, strict lint, TypeScript a
 
 These checks cover keyboard operation and browser accessibility semantics. Manual testing with a screen reader and real-device network measurements remain release checks. The results do not establish WCAG conformance.
 
-Eight phases are complete. Release testing and deployment with handoff remain.
+## Phase 9 verification · 14 December 2026
+
+A fresh Git archive of the application at `1ce2a2e` passed a locked dependency install and local production build. This phase added tests and documentation without changing application code. The [release suite](athenaeum-app/docs/release-testing.md) passed all eight groups against the isolated local server. The expanded automated suite passed 111 tests, strict lint and TypeScript.
+
+Live checks matched five subjects and 30 published resources across the Vault and Analytics. Semantic search found the expected Dijkstra lesson without keyword fallback. Guest reads and writes respected access restrictions. Injected 503s recovered at 390 and 1366 pixels with filters, preview focus, Study Desk return navigation and prior analytics figures preserved.
+
+A temporary student uploaded real synthetic DOCX, PPTX, PNG and JPEG files through the local API connected to Supabase and Gemini. All four matched their stored bytes and reached ready status with 0.95 confidence and one 768-dimensional vector each. The drill removed the generated rows, vectors, files and account. A mislabeled PNG was refused before storage.
+
+An isolated PGlite restore recovered indexed passages removed after the snapshot and retained role restrictions. No hosted project was restored. Browser checks used simulated staff and email sessions.
+
+Nine phases are complete. Deployment and handoff remain. Verify the hosted origin, environment, real staff access, email redirects and delivery, recovery arrangements, screen reader and device behavior before claiming production readiness.
