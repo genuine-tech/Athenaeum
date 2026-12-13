@@ -85,6 +85,34 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
     assert.equal(flagged.duplicate_of, parent);
     assert.equal(Number(flagged.freshness_score), 0.5);
   });
+
+  await t.test("only staff can approve a waiting upload and a rejection wins against late work", async () => {
+    await db.exec("reset role");
+    const account = async role => (await query(
+      `insert into auth.users(id,email,raw_app_meta_data)
+       values(gen_random_uuid(), $1, $2) returning id`,
+      [role + "@example.test", JSON.stringify({ campus_role: role })]))[0].id;
+    const student = await account("student");
+    const faculty = await account("faculty");
+    await db.exec("set role service_role");
+    for (const state of ["needs_review", "pending_approval"]) {
+      const queued = await createUpload(state);
+      assert.equal(await publish(queued, [passage]), false);
+      await assert.rejects(publish(queued, [passage], student), /insufficient_privilege|insufficient privilege/i);
+      assert.ok(!(await lookup()).some(hit => hit.resource_id === queued));
+      assert.equal(await publish(queued, [passage], faculty), true);
+      assert.ok((await lookup()).some(hit => hit.resource_id === queued));
+      assert.equal((await resource(queued)).approved_by, faculty);
+      assert.equal(await publish(queued, [passage], faculty), false);
+    }
+    for (const state of ["archived", "flagged"]) {
+      assert.equal(await publish(await createUpload(state), [passage], faculty), false);
+    }
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec("reset role; set role " + role);
+      await assert.rejects(publish(student, [passage], faculty), /permission denied/);
+    }
+  });
   await db.exec("reset role; set role anon");
   await assert.rejects(query(search, [input, null, null]), /permission denied/);
 });
