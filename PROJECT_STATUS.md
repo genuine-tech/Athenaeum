@@ -11,7 +11,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 5. Academic records | Complete | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
 | 6. Student services | Complete | Verify issued documents, fee statements and placement applications with authorized records |
 | 7. Frontend consistency | Complete | Review primary student and staff journeys, typography, themes, navigation and empty states |
-| 8. Accessibility and performance | Open | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
+| 8. Accessibility and performance | Complete | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
 | 9. Release testing | Open | Automated end-to-end checks on a fresh deployment, permissions, errors and backup recovery |
 | 10. Deployment and handoff | Open | Verify deployed URL, environment, migration order, operating instructions and demo walkthrough |
 
@@ -99,4 +99,13 @@ Run `python -B scripts/verify_frontend.py` from `athenaeum-app` with the local p
 
 The production build, strict lint, TypeScript and 108 automated tests passed. Academic records and student services browser checks passed, as did 11-route smoke checks at 390 and 1366 pixels and six live read endpoints.
 
-Seven phases are complete. Accessibility and performance are next, followed by release testing and deployment and handoff.
+## Phase 8 verification · 14 December 2026
+
+The local production build passed 108 automated tests, strict lint, TypeScript and student/faculty browser regression checks. Use `npm ci` in `athenaeum-app`, start a production build and set `APP_URL` if the server is outside port 3002. The browser checks require Python Playwright and Chromium.
+
+- `python -B scripts/verify_accessibility.py` checked 11 signed-out routes at 390 and 1366 CSS pixels in both themes. All 44 combinations passed axe-core 4.13.0 checks for the selected WCAG A and AA rules, distinct page titles, keyboard skip focus and document width. At 1× pixel density the home illustration transferred 23,072 bytes on mobile and 59,746 bytes on desktop, down from 401,140 bytes in each baseline capture. These measurements cover the image transfer on a local server.
+- `python -B scripts/verify_constellation.py` requires a seeded Vault. The live run exposed 30 resources in the keyboard picker. Chromium reported accessible roles and names for motion, selection and opening. The test opened a resource with Enter, preserved the view query, checked the canvas resolution cap and measured no redraws while off screen or paused by reduced motion.
+
+These checks cover keyboard operation and browser accessibility semantics. Manual testing with a screen reader and real-device network measurements remain release checks. The results do not establish WCAG conformance.
+
+Eight phases are complete. Release testing and deployment with handoff remain.
