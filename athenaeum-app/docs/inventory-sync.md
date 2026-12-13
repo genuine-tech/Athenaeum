@@ -76,7 +76,13 @@ The refresh button reads the last result without starting another job. The open 
 
 The app and worker must share the same private `.inventory-schedule` directory and Supabase project. Scheduled jobs replace `latest.json` atomically. Manual npm runs leave that result untouched. If the deployment cannot see a matching file, the panel reports that no scheduled result is available on this server. The admin API returns only the timestamp, mode, outcome and relevant counts.
 
-A successful old result can remain visible after a schedule stops. Compare the timestamp with the expected interval and use the Windows status command to check for missed runs.
+The panel shows the age of the result using the application server's clock. It flags **Scheduled check overdue** once the time since completion exceeds the reported interval plus four minutes. For a 15-minute task that means more than 19 minutes without a new result. The previous outcome remains visible, including any unresolved import warning. A new result clears the overdue warning even if the new check itself reports a problem.
+
+The panel measures time since the last completed report. Windows status measures time since the task started. Use `./scripts/library-schedule.ps1 -Action Status` on the host to check the actual trigger, especially if a task was disabled, removed or changed outside the installer. A server without a receipt cannot infer a missed first run.
+
+### Existing Windows schedules
+
+For tasks created before interval reporting, run `./scripts/library-schedule.ps1 -Action UpdateIntervalReport` once while the task is idle. This copies the installed interval into the worker arguments and preserves the mode, trigger and account. The next run publishes the interval. Existing reports without a known interval show their age without an overdue warning. Manual npm checks do not refresh the scheduled timestamp.
 
 ### Reading results
 
