@@ -157,7 +157,7 @@ export default function ResourceConstellation({ resources, openResource = resour
     };
   }, [resources]);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const nodeAt = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = e.clientX - rect.left;
@@ -170,8 +170,13 @@ export default function ResourceConstellation({ resources, openResource = resour
       return Math.sqrt(dx * dx + dy * dy) < n.radius + 6;
     });
 
-    hover.current = hit ?? null;
-    setHoveredNode(hit || null);
+    return hit ?? null;
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const hit = nodeAt(e);
+    hover.current = hit;
+    setHoveredNode(hit);
   };
 
   const handleMouseLeave = () => {
@@ -179,10 +184,9 @@ export default function ResourceConstellation({ resources, openResource = resour
     setHoveredNode(null);
   };
 
-  const handleClick = () => {
-    if (hoveredNode) {
-      router.push(openResource(hoveredNode.id));
-    }
+  const handleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const target = nodeAt(event);
+    if (target) router.push(openResource(target.id));
   };
 
   return (
