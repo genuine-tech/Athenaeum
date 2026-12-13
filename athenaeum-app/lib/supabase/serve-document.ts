@@ -36,6 +36,15 @@ export async function serveDocument(request: Request, kind: DocumentKind) {
     if (request.headers.get("If-Match") !== '"' + status.revision + '"') return failure(412);
 
     const file = await files.download(path);
+    // The registrar can replace or withdraw a PDF during the storage fetch.
+    const latest = await files.info(path);
+    if (latest.error) return failure(latest.error.statusCode === "404" ? 404 : 503);
+    const current = documentStatus(latest.data);
+    if (current.state !== "ready") return failure(410);
+    if (current.revision !== status.revision || current.bytes !== status.bytes ||
+        current.expiry !== status.expiry || latest.data.metadata?.digest !== info.data.metadata?.digest) {
+      return failure(412);
+    }
     if (file.error || file.data.size !== status.bytes) return failure(503);
     const bytes = new Uint8Array(await file.data.arrayBuffer());
     const digest = createHash("sha256").update(bytes).digest("hex");
@@ -44,6 +53,7 @@ export async function serveDocument(request: Request, kind: DocumentKind) {
     return new Response(bytes, {
       headers: {
         ...headers,
+        "ETag": '"' + current.revision + '"',
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Content-Length": String(bytes.byteLength),
