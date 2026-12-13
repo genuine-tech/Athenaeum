@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "demo:academic": "node --env-file-if-exists=.env.local scripts/seed_academic_data.js",
     "job:library": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs --manual",
     "sync:library": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/sync-library.mjs",
     "check:gemini": "node scripts/check-gemini.mjs"
