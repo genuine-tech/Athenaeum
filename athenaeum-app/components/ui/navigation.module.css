@@ -88,17 +88,55 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: 0 18px 54px #0004;
-  width: min(320px, 100%);
+  width: min(480px, 100%);
   max-height: calc(100dvh - 95px);
   overflow: auto;
   overscroll-behavior: contain;
 }
-.menu p {
+.groups {
+  display: grid;
+  gap: 8px 16px;
+}
+.groups svg {
+  color: var(--accent);
+  flex: none;
+}
+.groups a {
+  font-weight: 600;
+}
+.groups [aria-current]::after {
+  content: "";
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (min-width: 540px) {
+  .groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .groups > :last-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    border-top: 1px solid var(--line);
+  }
+  .groups > :last-child p {
+    grid-column: 1 / -1;
+  }
+}
+.menu p:not([role]) {
   font: 600 11px monospace;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--muted);
   padding: 10px 12px;
+}
+.menu [role="alert"] {
+  color: var(--danger);
+  padding: 8px 12px;
 }
 .menu a,
 .menu button {

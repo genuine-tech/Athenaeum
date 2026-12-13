@@ -58,6 +58,14 @@ function Navigation({ path }: { path: string }) {
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
+  const groups = [
+    { title: "Study", links: primary },
+    { title: "Campus", links: campus },
+    { title: "Resource activity", links: [
+      { href: "/analytics", name: "Analytics", icon: ChartColumn },
+      ...(faculty ? [{ href: "/moderation", name: "Moderation", icon: ShieldCheck }] : []),
+    ] },
+  ];
   return (
     <header
       ref={header}
@@ -118,23 +126,24 @@ function Navigation({ path }: { path: string }) {
           className={s.menu}
           aria-label="Directory"
         >
-          <p>Campus directory</p>
-          {[
-            ...primary,
-            ...campus,
-            ...(faculty ? [{ href: "/moderation", name: "Moderation", icon: ShieldCheck }] : []),
-            { href: "/analytics", name: "Analytics", icon: ChartColumn },
-          ].map(({ href, name, icon: Icon }) => (
-            <Link
-              aria-current={path === href ? "page" : undefined}
-              key={href}
-              href={href}
-              onClick={() => setOpen(false)}
-            >
-              <Icon />
-              {name}
-            </Link>
-          ))}
+          <div className={s.groups}>
+            {groups.map(({ title, links }) => (
+              <div key={title} role="group" aria-label={title}>
+                <p>{title}</p>
+                {links.map(({ href, name, icon: Icon }) => (
+                  <Link
+                    aria-current={path === href ? "page" : undefined}
+                    key={href}
+                    href={href}
+                    onClick={() => setOpen(false)}
+                  >
+                    <Icon aria-hidden />
+                    {name}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
           {user && (
             <button
               disabled={busy}
