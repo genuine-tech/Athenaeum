@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 from verify_recovery import base, user
 
 
-def exercise(browser, role):
+def exercise(browser, role, check_records=None):
     ctx = browser.new_context(viewport={"width": 390 if role == "student" else 1366, "height": 850})
     # User-controlled metadata must never unlock moderation.
     account = {**user, "user_metadata": {"role": "admin"}, "app_metadata": {"campus_role": role}}
@@ -74,6 +74,8 @@ def exercise(browser, role):
     else:
         assert ("resources", "GET") not in calls
     print(role, "profile edit, session reload and moderation access passed")
+    if check_records:
+        check_records(page, role)
     ctx.close()
 
 
