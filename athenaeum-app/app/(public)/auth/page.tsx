@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -64,7 +65,7 @@ function AuthForm() {
       if ("needsConfirmation" in result && result.needsConfirmation) {
         changeMode(false);
         setNotice(
-          "Your account was created. Check your email for a confirmation link, then sign in.",
+          "Check your email for a confirmation link. If you already have an account, sign in or reset your password.",
         );
         return;
       }
@@ -109,6 +110,7 @@ function AuthForm() {
               Full name
               <input
                 name="name"
+                maxLength={100}
                 autoComplete="name"
                 required
                 placeholder="Your full name"
@@ -128,17 +130,22 @@ function AuthForm() {
             />
           </label>
           <div>
-            <label htmlFor="password">Password</label>
+            <div className={s.passwordHeading}>
+              <label htmlFor="password">Password</label>
+              {!register && !busy && (
+                <Link href="/auth/reset" className={s.accountLink}>Forgot password?</Link>
+              )}
+            </div>
             <div className={s.password}>
               <input
                 id="password"
                 name="password"
                 type={visible ? "text" : "password"}
                 autoComplete={register ? "new-password" : "current-password"}
-                minLength={register ? 6 : undefined}
+                minLength={register ? 8 : undefined}
                 required
                 placeholder={
-                  register ? "At least 6 characters" : "Enter your password"
+                  register ? "At least 8 characters" : "Enter your password"
                 }
               />
               <button
