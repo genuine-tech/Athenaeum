@@ -7,7 +7,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 1. Academic demo database | Complete | Five subjects, 30 labeled resources, working files, real embeddings, repeatable setup and three retrieval checks |
 | 2. Upload and Resource Vault | Complete | Fresh database setup, supported formats, duplicate handling, moderation, version changes and filtered semantic ranking tested together |
 | 3. Tutor and study aids | Complete | Ask three questions, verify citations against actual passages, check summaries, quizzes and provider failures |
-| 4. Accounts and faculty | Open | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
+| 4. Accounts and faculty | Complete | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
 | 5. Academic records | Open | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
 | 6. Student services | Open | Verify issued documents, fee statements and placement applications with authorized records |
 | 7. Frontend consistency | Open | Review primary student and staff journeys, typography, themes, navigation and empty states |
@@ -63,4 +63,14 @@ Gemini produced an AVL summary, six quiz questions and ten DS101 syllabus flashc
 
 The build, 98 tests, strict lint, TypeScript and 11 routes at mobile and desktop widths passed. The hosted deployment is still open.
 
-Next, check account recovery, profile edits, signed-in sessions and student and faculty permissions with isolated accounts.
+## Phase 4 verification · 13 December 2026
+
+The local production build now includes a password reset request and link callback, password confirmation, expired-link recovery and a return to sign-in. New passwords use an eight-character minimum in the app. Existing passwords still work for sign-in.
+
+Live Supabase tests used temporary student accounts. User-editable metadata did not grant staff access. Tests covered sign-in, profile and semester changes, forbidden role changes, activity, one-time recovery via a generated token, sign-in with the new password, session refresh and sign-out. The temporary users and profiles were removed.
+
+Chromium tests with simulated Auth responses covered signup, profile persistence after reload, student and faculty moderation routing and a reset link in a new tab at 390 and 1366 pixels. They checked the PKCE challenge, mismatched passwords, successful completion and expired links. No real faculty account was promoted and no test email was sent. Hosted signup and recovery delivery, redirects and real staff sign-in remain release checks.
+
+The build, strict lint, TypeScript, 99 automated tests and the two-width application smoke checks passed. See [account setup](README.md#account-setup-and-recovery) for test commands.
+
+Next, verify academic records with isolated staff and student fixtures, covering attendance, grades, notices and timetables.
