@@ -68,6 +68,16 @@ The first trigger is one minute after installation. The interval is 5–1440 min
 3. To replace a schedule, run `./scripts/library-schedule.ps1 -Action Remove` while idle, then `./scripts/library-schedule.ps1 -Action Install -Mode apply -Minutes 15`. Removal preserves the checkpoint and receipts. An existing task is never silently replaced.
 4. Inspect status after the first run. If access is revoked, remove the schedule until an authorized administrator is available. An external timer keeps firing even when one run returns `forbidden`.
 
+### Checking the result in Athenaeum
+
+Campus administrators can open **Library → Print inventory** to see the last scheduled check. The time is shown in IST. An audit compares digital titles and reports print availability at that moment. A preview estimates additions. Only a confirmed import reports copies added.
+
+The refresh button reads the last result without starting another job. The open panel checks once a minute while the tab is visible and again when the tab becomes visible. Closing the panel stops these checks. A failed refresh leaves the registration draft intact.
+
+The app and worker must share the same private `.inventory-schedule` directory and Supabase project. Scheduled jobs replace `latest.json` atomically. Manual npm runs leave that result untouched. If the deployment cannot see a matching file, the panel reports that no scheduled result is available on this server. The admin API returns only the timestamp, mode, outcome and relevant counts.
+
+A successful old result can remain visible after a schedule stops. Compare the timestamp with the expected interval and use the Windows status command to check for missed runs.
+
 ### Reading results
 
 The latest scheduled summary is stored in `.inventory-schedule/<mode>.json`. Manual npm runs use `.inventory-schedule/manual/`. Files contain UTC timestamps, states and aggregate counts. Windows status shows local time. Exit code 0 means success, 1 means a failed or blocked check, and 2 means invalid invocation, failed preflight or a receipt that could not be saved. Check the database before replaying a job whose receipt failed.
