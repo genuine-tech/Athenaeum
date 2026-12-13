@@ -5,7 +5,9 @@ import { receipt, publish, publishLatest } from "./inventory-receipt.mjs";
 
 const started = new Date().toISOString();
 const manual = process.argv[2] === "--manual";
-const args = process.argv.slice(manual ? 3 : 2);
+const timed = !manual && process.argv[2]?.startsWith("--interval=");
+const minutes = timed ? Number(process.argv[2].slice("--interval=".length)) : undefined;
+const args = process.argv.slice(manual || timed ? 3 : 2);
 
 async function run() {
   try {
@@ -26,7 +28,10 @@ async function run() {
   }
 }
 
-if (args[0] === "--check") {
+if (timed && (!Number.isInteger(minutes) || minutes < 5 || minutes > 1440)) {
+  console.error("invalid_schedule_interval");
+  process.exitCode = 2;
+} else if (args[0] === "--check") {
   try {
     const options = jobOptions(process.env, args.slice(1));
     await checkSchedule(options);
@@ -42,6 +47,7 @@ if (args[0] === "--check") {
   process.exitCode = 2;
 } else {
   const result = receipt(args[0], await run(), started);
+  if (timed) result.intervalMinutes = minutes;
   console.log(JSON.stringify(result));
   if (!result.ok) process.exitCode = 1;
   try {
