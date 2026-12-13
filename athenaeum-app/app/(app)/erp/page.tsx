@@ -1,5 +1,7 @@
 "use client";
 
+import RecordEditor from "./RecordEditor";
+import { hasStaffAccess } from "@/lib/campus-access";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -41,6 +43,7 @@ export default function ERPPage() {
 }
 
 function Records({ account }: { account?: string }) {
+  const { user } = useAuth();
   const [data, setData] = useState<ERPData | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -93,6 +96,11 @@ function Records({ account }: { account?: string }) {
       noticeCount={data?.notices.length}
       headingRef={sectionHeading}
     >
+      {account && hasStaffAccess(user) &&
+        (activeTab === "timetable" || activeTab === "notices" || activeTab === "grades") && (
+        <RecordEditor key={activeTab} account={account} kind={activeTab}
+          onSaved={() => setAttempt(previous => previous + 1)} />
+      )}
       {activeTab === "library" && account ? (
         <LibraryAccount account={account} />
       ) : documentKind && account ? (
