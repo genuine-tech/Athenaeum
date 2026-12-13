@@ -80,6 +80,16 @@ The panel shows the age of the result using the application server's clock. It f
 
 The panel measures time since the last completed report. Windows status measures time since the task started. Use `./scripts/library-schedule.ps1 -Action Status` on the host to check the actual trigger, especially if a task was disabled, removed or changed outside the installer. A server without a receipt cannot infer a missed first run.
 
+### Investigating missing or changed titles
+
+In **Library → Print inventory**, expand **Compare live titles**. This makes a read-only query for the digital editions listed in [open-books.json](../supabase/library/open-books.json). The results use the same URL matching and field comparison as the scheduled audit. The comparison has its own timestamp. Use **Check again** to update it. A scheduled refresh leaves the open comparison and any unfinished copy entry in place.
+
+- **Missing** means no current record has the exact reference URL. Check whether the link changed before adding another edition.
+- **Changed** shows the reference and live values for each differing title, author list, category or course code. Several differences on one edition still count as one changed title.
+- **Matched** means the reference URL and all four fields agree. Additional catalogue entries outside the reference list do not affect the result.
+
+A discrepancy can disappear between a scheduled run and a live check. Compare their timestamps before investigating. Neither check edits stock or catalogue records. Administrators can use the live comparison even when this server cannot access the scheduler's report.
+
 ### Existing Windows schedules
 
 For tasks created before interval reporting, run `./scripts/library-schedule.ps1 -Action UpdateIntervalReport` once while the task is idle. This copies the installed interval into the worker arguments and preserves the mode, trigger and account. The next run publishes the interval. Existing reports without a known interval show their age without an overdue warning. Manual npm checks do not refresh the scheduled timestamp.
