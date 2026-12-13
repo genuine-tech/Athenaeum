@@ -5,6 +5,7 @@ import { createClient } from "./supabase/client";
 // never turn a live request into a sample request or another student's write.
 export async function campusRequest(
   path: "/api/library" | "/api/library/inventory" | "/api/library/inventory?view=editions" | "/api/attendance" | "/api/placement" | "/api/erp" | "/api/profile/activity"
+    | `/api/erp/records?${string}` | "/api/erp/records"
     | `/api/erp/${DocumentKind}${"" | "?download=1"}`,
   account: string | undefined,
   init: RequestInit = {},
