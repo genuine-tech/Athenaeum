@@ -1,0 +1,95 @@
+.panel {
+  margin-block: 12px 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+  min-width: 0;
+  text-align: left;
+}
+.panel button { cursor: pointer; }
+.panel button:disabled { cursor: wait; opacity: .6; }
+.toggle, .tools, .tools button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.toggle {
+  width: 100%;
+  padding: 16px 20px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.toggle svg:first-child, .tools button { color: var(--accent); }
+.toggle svg:last-child { margin-left: auto; }
+.toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.body {
+  padding: 0 clamp(16px, 3vw, 24px) 22px;
+  font-size: 14px;
+  container-type: inline-size;
+}
+.tools {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.tools button { min-height: 44px; font-weight: 650; }
+.body fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  border: 0;
+}
+.body .edit {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.body label {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.body input:not([type=checkbox]), .body select, .body textarea {
+  border-radius: var(--control-radius);
+  border: 1px solid color-mix(in srgb, var(--ink) 15%, var(--line));
+  background: var(--panel);
+  color: var(--ink);
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  min-height: 46px;
+  padding: 10px;
+}
+.body textarea { resize: vertical; }
+.body label:has(input[type=checkbox]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.body input[type=checkbox] { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.submit {
+  padding: 12px 22px;
+  min-height: 46px;
+  border-radius: var(--control-radius);
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 700;
+}
+.error { margin-top: 14px; color: var(--danger); }
+.receipt { padding: 0 20px 16px; overflow-wrap: anywhere; color: var(--accent); }
+.panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@container (min-width: 510px) {
+  .body fieldset { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .body label:has(select[name=student_id], select[name=subject_id], select:not([name]), textarea, input[type=checkbox]),
+  .body fieldset > p, .submit { grid-column: 1 / -1; }
+  .submit { justify-self: end; }
+}
