@@ -133,6 +133,13 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
     const before = await query(search, params);
     assert.equal(before.length, 1);
     const snapshot = await db.dumpDataDir();
+    await restore.test("the fixture loses its indexed passages after the snapshot", async () => {
+      // Only the in-memory source is changed. The restored database must recover the missing hit.
+      const deleted = await query("delete from resource_chunks where resource_id = $1 returning id",
+        [before[0].resource_id]);
+      assert.equal(deleted.length, 2);
+      assert.deepEqual(await query(search, params), []);
+    });
     const restored = new PGlite({ extensions: { vector }, loadDataDir: snapshot });
     try {
       assert.deepEqual((await restored.query(counts)).rows, expected);
