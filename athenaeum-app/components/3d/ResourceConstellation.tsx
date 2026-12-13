@@ -43,6 +43,21 @@ const typeColors: Record<string, string> = {
 export default function ResourceConstellation({ resources, openResource = resourceHref }: ResourceConstellationProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoveredNode, setHoveredNode] = useState<ResourceNode | null>(null);
+  const [playing, setPlaying] = useState(
+    () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const running = useRef(playing);
+  const redraw = useRef<() => void>(() => {});
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const pause = () => { if (motion.matches) setPlaying(false); };
+    motion.addEventListener('change', pause);
+    return () => motion.removeEventListener('change', pause);
+  }, []);
+  useEffect(() => {
+    running.current = playing;
+    redraw.current();
+  }, [playing]);
   const router = useRouter();
   const nodesRef = useRef<ResourceNode[]>([]);
   const hover = useRef<ResourceNode | null>(null);
@@ -53,7 +68,8 @@ export default function ResourceConstellation({ resources, openResource = resour
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationFrameId: number;
+    let animationFrameId = 0;
+    let visible = false;
     let width = 0;
     let height = 0;
     // Use repeatable anchors so pointing at a resource never reshuffles its neighbors.
@@ -82,6 +98,8 @@ export default function ResourceConstellation({ resources, openResource = resour
     };
 
     const render = () => {
+      animationFrameId = 0;
+      if (!visible || document.hidden) return;
       ctx.clearRect(0, 0, width, height);
 
       const nodes = nodesRef.current;
@@ -111,7 +129,7 @@ export default function ResourceConstellation({ resources, openResource = resour
       const time = performance.now() / 1500;
       nodes.forEach((node, i) => {
         const isHovered = hover.current?.id === node.id;
-        if (!isHovered) {
+        if (running.current && !isHovered) {
           node.x = node.homeX + 5 * Math.sin(time + i * 2.4);
           node.y = node.homeY + 5 * Math.cos(time + i * 2.4);
         }
@@ -143,16 +161,29 @@ export default function ResourceConstellation({ resources, openResource = resour
         ctx.fillText(label, node.x, node.y + node.radius + 14);
       });
 
-      animationFrameId = requestAnimationFrame(render);
+      if (running.current) animationFrameId = requestAnimationFrame(render);
     };
 
+    const invalidate = () => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      animationFrameId = 0;
+      if (visible && !document.hidden) animationFrameId = requestAnimationFrame(render);
+    };
+    redraw.current = invalidate;
+    const resize = new ResizeObserver(() => { layout(); invalidate(); });
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      invalidate();
+    });
     layout();
-    const resize = new ResizeObserver(layout);
     resize.observe(canvas);
-    render();
-
+    observer.observe(canvas);
+    document.addEventListener('visibilitychange', invalidate);
     return () => {
+      redraw.current = () => {};
+      observer.disconnect();
       resize.disconnect();
+      document.removeEventListener('visibilitychange', invalidate);
       cancelAnimationFrame(animationFrameId);
     };
   }, [resources]);
@@ -175,12 +206,15 @@ export default function ResourceConstellation({ resources, openResource = resour
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const hit = nodeAt(e);
+    if (hover.current === hit) return;
     hover.current = hit;
+    redraw.current();
     setHoveredNode(hit);
   };
 
   const handleMouseLeave = () => {
     hover.current = null;
+    redraw.current();
     setHoveredNode(null);
   };
 
@@ -191,10 +225,13 @@ export default function ResourceConstellation({ resources, openResource = resour
 
   return (
     <div className="relative w-full h-[480px] rounded-3xl overflow-hidden glass-panel border border-white/10 p-2">
-      {/* HUD Header */}
+      <button type="button" onClick={() => setPlaying(value => !value)}
+        className="absolute top-3 right-3 z-20 min-h-11 rounded-lg bg-[var(--panel)] px-3 text-[var(--ink)]">
+        {playing ? 'Pause motion' : 'Play motion'}
+      </button>
       <div className="absolute top-4 left-6 z-10 pointer-events-none">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-orange-400 animate-pulse" />
+          <Sparkles className="w-4 h-4 text-orange-400" />
           <span className="text-xs font-mono uppercase tracking-wider text-white font-bold">
             F-12 Resource Constellation Graph
           </span>
