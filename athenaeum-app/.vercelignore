@@ -1,0 +1,14 @@
+# Upload only application sources. Secrets belong in the production environment.
+.env*
+*.pem
+*.inventory.json*
+.inventory-schedule/
+coverage/
+docs/
+tests/
+scripts/
+supabase/
+*.tsbuildinfo
+.next/
+node_modules/
+.git/
