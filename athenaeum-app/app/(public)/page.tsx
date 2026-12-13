@@ -89,7 +89,7 @@ export default function LandingPage() {
                   alt=""
                   width={1024}
                   height={1024}
-                  unoptimized
+                  sizes="(max-width: 520px) 89vw, (max-width: 760px) 460px, (max-width: 1326px) 44vw, 590px"
                   preload
                 />
               )}
