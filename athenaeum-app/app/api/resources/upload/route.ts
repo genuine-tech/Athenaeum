@@ -1,3 +1,4 @@
+import { matchesUploadSignature } from '@/lib/upload-signature';
 import { hasStaffAccess } from '@/lib/campus-access';
 import { fileIssue, normalizeUploadFile } from '@/lib/upload-file';
 import { uploadSubjectId } from '@/lib/upload-subject';
@@ -80,6 +81,9 @@ export async function POST(request: NextRequest) {
     const fileName = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
     
     const arrayBuffer = await file.arrayBuffer();
+    if (!matchesUploadSignature(file.type, new Uint8Array(arrayBuffer))) {
+      return NextResponse.json({ error: 'The file contents do not match its format. Export it again and retry.' }, { status: 415 });
+    }
     const bucket = supabase.storage.from('resources');
     const { error: uploadError } = await bucket.upload(fileName, arrayBuffer, {
         contentType: file.type,
@@ -100,7 +104,7 @@ export async function POST(request: NextRequest) {
       .insert({
         uploader_id: user.id,
         subject_id: subjectId || null,
-        title,
+        title: title.trim(),
         file_url: publicUrl,
         file_type: file.type,
         status: 'processing',
