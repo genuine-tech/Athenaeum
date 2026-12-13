@@ -36,6 +36,8 @@
 .fields th:first-child { width: 22%; }
 .fields thead { font-size: 12px; color: var(--muted); }
 .fields td { white-space: pre-wrap; }
+.fields td span { display: none; }
+.rows li > p { color: var(--muted); margin: 5px 0 0; }
 
 @container (max-width: 540px) {
   .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
@@ -43,6 +45,24 @@
   .result { grid-column: 2; grid-row: 1; }
   .fields :is(th, td) { padding: 6px; font-size: 12px; }
   .fields th:first-child { width: 29%; }
+}
+
+@container (max-width: 400px) {
+  .fields { display: block; background: transparent; }
+  .fields thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fields tbody { display: grid; gap: 8px; }
+  .fields tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    gap: 7px;
+  }
+  .fields tr th:first-child { width: auto; padding: 0; border: 0; }
+  .fields td { padding: 0; border: 0; }
+  .fields td span { display: block; color: var(--muted); }
 }
 
 .compare {

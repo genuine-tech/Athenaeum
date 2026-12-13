@@ -33,8 +33,8 @@ export default function EditionRows({ rows }: Pick<EditionReview, "rows">) {
                   {changes.map(({ field, reference, actual }) => (
                     <tr key={field}>
                       <th scope="row">{fieldNames[field]}</th>
-                      <td>{reference || "Not set"}</td>
-                      <td>{actual || "Not set"}</td>
+                      <td><span aria-hidden="true">Reference</span>{reference || "Not set"}</td>
+                      <td><span aria-hidden="true">Live catalogue</span>{actual || "Not set"}</td>
                     </tr>
                   ))}
                 </tbody>
