@@ -5,7 +5,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | Phase | State | Exit checks |
 | --- | --- | --- |
 | 1. Academic demo database | Complete | Five subjects, 30 labeled resources, working files, real embeddings, repeatable setup and three retrieval checks |
-| 2. Upload and Resource Vault | Open | Fresh database setup, supported formats, duplicate handling, moderation, version changes and filtered semantic ranking tested together |
+| 2. Upload and Resource Vault | Complete | Fresh database setup, supported formats, duplicate handling, moderation, version changes and filtered semantic ranking tested together |
 | 3. Tutor and study aids | Open | Ask three questions, verify citations against actual passages, check summaries, quizzes and provider failures |
 | 4. Accounts and faculty | Open | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
 | 5. Academic records | Open | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
@@ -37,4 +37,14 @@ The live search function ranked a stored vector against itself at 1.0, returned 
 
 All seven migrations ran in a fresh local PostgreSQL test database with pgvector and simulated Supabase roles. The production build, strict lint, TypeScript and 81 tests passed. Smoke checks covered 11 routes at 390 and 1366 pixels. Hosted deployment remains open.
 
-Next, verify a new upload through the normal application flow, including moderation, duplicate detection, version changes and filtered retrieval. The demo importer bypasses that flow.
+## Phase 2 verification · 13 December 2026
+
+Migration 0008 is installed in Supabase. A temporary student used the local production API against live Storage, Auth, PostgreSQL and Gemini. The API rejected a mislabeled PDF with 415. A new CN301 lecture PDF was classified as notes with 0.95 confidence. A question about poison reverse ranked it first with 0.765 similarity under subject and type filters. Other filters excluded the file. Student approval returned 403.
+
+An identical PDF linked to the original as a duplicate. Archiving the copy removed it from search. A revised PDF linked to the original edition without a duplicate flag, and the original's freshness fell to 0.3. The test account and three uploads were removed. The signed-out demo verification again found 30 resources and all three expected top matches.
+
+Fresh local PostgreSQL tests covered the eight migrations, simulated faculty approval, invalid embeddings, late jobs, permissions and rollback. File validation tests covered PDF, PNG, JPEG, DOCX and PPTX, with Office text extraction tested separately. Only PDFs went through live Gemini in this phase. No real faculty approval was issued. Include signed-in faculty browser checks in phase 4 and non-PDF live uploads in release testing.
+
+The production build, 93 tests, strict lint, TypeScript and 11 routes at both viewport widths passed.
+
+Next, verify Tutor citations against actual PDF passages, then check study aids and provider failures.
