@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Install', 'Status', 'Remove')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Install', 'Status', 'Remove', 'UpdateIntervalReport')][string]$Action,
     [ValidateSet('audit', 'preview', 'apply')][string]$Mode = 'audit',
     [ValidateRange(5, 1440)][int]$Minutes = 15
 )
@@ -54,6 +54,26 @@ if ($Action -eq 'Status') {
         Result = $info.LastTaskResult
         NextRun = $info.NextRunTime
     }
+    return
+}
+
+if ($Action -eq 'UpdateIntervalReport') {
+    if (!$existing -or $existing.State -ne 'Ready') { throw 'An idle schedule is required.' }
+    $minutesActual = [Xml.XmlConvert]::ToTimeSpan($existing.Triggers.Repetition.Interval).TotalMinutes
+    if ($minutesActual -lt 5 -or $minutesActual -gt 1440 -or $minutesActual % 1 -ne 0) {
+        throw 'Unsupported schedule interval.'
+    }
+    $prefix = '--experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs'
+    $old = $existing.Actions
+    if (@($old).Count -ne 1 -or $old.Arguments -notmatch ' (audit|preview|apply)$') {
+        throw 'Unexpected action.'
+    }
+    $savedMode = $Matches[1]
+    $updated = "$prefix --interval=$minutesActual $savedMode"
+    if ($old.Arguments -eq $updated) { return }
+    if ($old.Arguments -ne "$prefix $savedMode") { throw 'Unexpected job arguments.' }
+    $actionWithInterval = New-ScheduledTaskAction -Execute $old.Execute -WorkingDirectory $root -Argument $updated
+    Set-ScheduledTask -TaskName $name -TaskPath '\' -Action $actionWithInterval
     return
 }
 
