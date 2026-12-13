@@ -9,7 +9,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 3. Tutor and study aids | Complete | Ask three questions, verify citations against actual passages, check summaries, quizzes and provider failures |
 | 4. Accounts and faculty | Complete | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
 | 5. Academic records | Complete | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
-| 6. Student services | Open | Verify issued documents, fee statements and placement applications with authorized records |
+| 6. Student services | Complete | Verify issued documents, fee statements and placement applications with authorized records |
 | 7. Frontend consistency | Open | Review primary student and staff journeys, typography, themes, navigation and empty states |
 | 8. Accessibility and performance | Open | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
 | 9. Release testing | Open | Automated end-to-end checks on a fresh deployment, permissions, errors and backup recovery |
@@ -83,4 +83,12 @@ Isolated PostgreSQL tests verified staff writes, stale revision handling, duplic
 
 All nine migrations ran on a fresh test database. The production build, strict lint, TypeScript, 105 tests and 11-route smoke checks passed.
 
-Next, verify issued documents, fee statements and placement applications with authorized data or isolated fixtures.
+## Phase 6 verification · 13 December 2026
+
+Migration 0010 is installed in Supabase. A rolled-back database transaction verified a new application, recovery of the original receipt after closure and rejection of a second applicant after closure. The live placement API listed zero drives and refused a nonexistent opening. No application was submitted to an employer.
+
+The local production server delivered two marked test PDFs from live private storage to their owner. Both matched the uploaded bytes. Guests, another student, stale revisions and expired documents were blocked. Both temporary students and both PDFs were removed. Actual institutional issuance, payment processing and recruiter integration were outside these checks.
+
+Chromium with simulated responses covered application review, cancellation, recovery after a lost response, receipt search, revision mismatches and successful downloads. Both 390 and 1366 pixel layouts passed. All ten migrations ran on a fresh database. The production build, strict lint, TypeScript, 108 tests and the two-width smoke checks passed.
+
+Six phases are complete. Next, review frontend consistency across student and staff journeys. Accessibility and performance, release testing, and deployment and handoff follow.
