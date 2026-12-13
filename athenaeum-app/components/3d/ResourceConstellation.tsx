@@ -70,6 +70,7 @@ export default function ResourceConstellation({ resources, openResource = resour
 
     let animationFrameId = 0;
     let visible = false;
+    const edges: [ResourceNode, ResourceNode][] = [];
     let width = 0;
     let height = 0;
     // Use repeatable anchors so pointing at a resource never reshuffles its neighbors.
@@ -95,6 +96,13 @@ export default function ResourceConstellation({ resources, openResource = resour
           color: typeColors[r.resource_type] || '#EA580C',
         };
       });
+      const previous = new Map<string, ResourceNode>();
+      edges.length = 0;
+      for (const node of nodesRef.current) {
+        const start = previous.get(node.subjectName);
+        if (start) edges.push([start, node]);
+        previous.set(node.subjectName, node);
+      }
     };
 
     const render = () => {
@@ -104,35 +112,24 @@ export default function ResourceConstellation({ resources, openResource = resour
 
       const nodes = nodesRef.current;
 
-      // Draw connection lines between nodes that share the same subject
-      ctx.lineWidth = 0.8;
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
-          const dx = nodes[i].x - nodes[j].x;
-          const dy = nodes[i].y - nodes[j].y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          const sameSubject = nodes[i].subjectName === nodes[j].subjectName;
-          const maxDist = sameSubject ? 220 : 130;
-
-          if (dist < maxDist) {
-            const alpha = (1 - dist / maxDist) * (sameSubject ? 0.35 : 0.12);
-            ctx.strokeStyle = sameSubject ? 'rgba(234, 88, 12, ' + alpha + ')' : 'rgba(255, 255, 255, ' + alpha + ')';
-            ctx.beginPath();
-            ctx.moveTo(nodes[i].x, nodes[i].y);
-            ctx.lineTo(nodes[j].x, nodes[j].y);
-            ctx.stroke();
-          }
-        }
-      }
-
       const time = performance.now() / 1500;
       nodes.forEach((node, i) => {
-        const isHovered = hover.current?.id === node.id;
-        if (running.current && !isHovered) {
+        if (running.current && hover.current?.id !== node.id) {
           node.x = node.homeX + 5 * Math.sin(time + i * 2.4);
           node.y = node.homeY + 5 * Math.cos(time + i * 2.4);
         }
+      });
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255, 152, 86, 0.32)';
+      ctx.beginPath();
+      for (const [start, end] of edges) {
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+      }
+      ctx.stroke();
+
+      nodes.forEach(node => {
+        const isHovered = hover.current?.id === node.id;
         const gradient = ctx.createRadialGradient(node.x, node.y, 0, node.x, node.y, node.radius * 2.2);
         gradient.addColorStop(0, node.color);
         gradient.addColorStop(1, 'transparent');
