@@ -6,7 +6,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | --- | --- | --- |
 | 1. Academic demo database | Complete | Five subjects, 30 labeled resources, working files, real embeddings, repeatable setup and three retrieval checks |
 | 2. Upload and Resource Vault | Complete | Fresh database setup, supported formats, duplicate handling, moderation, version changes and filtered semantic ranking tested together |
-| 3. Tutor and study aids | Open | Ask three questions, verify citations against actual passages, check summaries, quizzes and provider failures |
+| 3. Tutor and study aids | Complete | Ask three questions, verify citations against actual passages, check summaries, quizzes and provider failures |
 | 4. Accounts and faculty | Open | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
 | 5. Academic records | Open | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
 | 6. Student services | Open | Verify issued documents, fee statements and placement applications with authorized records |
@@ -47,4 +47,20 @@ Fresh local PostgreSQL tests covered the eight migrations, simulated faculty app
 
 The production build, 93 tests, strict lint, TypeScript and 11 routes at both viewport widths passed.
 
-Next, verify Tutor citations against actual PDF passages, then check study aids and provider failures.
+## Phase 3 verification · 13 December 2026
+
+The original AVL answer listed eight retrieved resources for one cited lesson. Tutor now checks that each supporting quote occurs in the numbered passage and generates the resource markers on the server. This verifies provenance. A matching excerpt alone cannot guarantee that every model inference is correct.
+
+The local production app used live Supabase and Gemini. Three subject-scoped answers cited only the expected lesson. Every supporting excerpt matched text extracted from the downloaded PDF. Manual review confirmed left at 10 then right at 30 for the AVL question, the shared course determining Teaching for the lossless join, and FIFO evicting A while LRU evicts B for the page trace. An unrelated baking question returned no sources.
+
+To repeat the checks from `athenaeum-app`, install PyMuPDF in the Python environment, start the app and run the following command with the local server URL. The test assumes the demo catalogue and uses Gemini quota.
+
+```bash
+node --env-file=.env.local scripts/demo/verify-tutor.mjs http://127.0.0.1:3002 --pdf
+```
+
+Gemini produced an AVL summary, six quiz questions and ten DS101 syllabus flashcards. Repeat requests returned the same saved records. With a blank Gemini key in an isolated process, a cached summary remained available, an uncached summary returned 503 and Tutor distinguished related materials from an unavailable answer. This simulated missing configuration, not provider rate limits.
+
+The build, 98 tests, strict lint, TypeScript and 11 routes at mobile and desktop widths passed. The hosted deployment is still open.
+
+Next, check account recovery, profile edits, signed-in sessions and student and faculty permissions with isolated accounts.
