@@ -3,7 +3,7 @@
 import s from './review.module.css';
 import React, { useState, useEffect } from 'react';
 import {
-  ShieldCheck, CheckCircle2, XCircle,
+  ShieldCheck, CheckCircle2,
   ExternalLink, Loader2, RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -148,8 +148,7 @@ export default function ModerationPage() {
       </div>
 
       {actionError && <p role="alert">{actionError}</p>}
-      {/* Queue Table */}
-      <div className="glass-panel overflow-hidden">
+      <div className={s.queue}>
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20">
             <Loader2 className="w-8 h-8 text-orange-400 motion-safe:animate-spin mb-2" />
@@ -166,113 +165,46 @@ export default function ModerationPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-white/10 bg-slate-900/50 text-slate-400 font-mono uppercase text-[11px]">
-                  <th className="p-4 pl-6">Resource Title</th>
-                  <th className="p-4">Subject</th>
-                  <th className="p-4">Uploader</th>
-                  <th className="p-4">AI Confidence</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 pr-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {resources.map((res) => (
-                  <tr key={res.id} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="p-4 pl-6">
-                      <div className="font-semibold text-[var(--ink)] max-w-xs truncate">
-                        {res.title}
-                      </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 capitalize">
-                          {res.resource_type.replace('_', ' ')}
-                        </span>
-                        {res.ai_tags && res.ai_tags.slice(0, 2).map((t, idx) => (
-                          <span key={idx} className="text-[10px] text-slate-400 font-mono">
-                            #{t}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-
-                    <td className="p-4 text-slate-300">
-                      {res.subjects?.name || 'General'}
-                    </td>
-
-                    <td className="p-4 text-slate-300">
-                      <div>{res.profiles?.full_name || 'Student'}</div>
-                      <span className="text-[10px] font-mono text-slate-500 capitalize">
-                        {res.profiles?.role || 'student'}
-                      </span>
-                    </td>
-
-                    <td className="p-4">
-                      {res.ai_confidence !== null ? (
-                        <div className="flex items-center gap-1.5 font-mono text-slate-300">
-                          <div 
-                            className="w-2 h-2 rounded-full"
-                            style={{
-                              backgroundColor: res.ai_confidence > 0.8 ? '#10B981' : res.ai_confidence > 0.5 ? '#F59E0B' : '#EF4444'
-                            }}
-                          />
-                          <span>{Math.round(res.ai_confidence * 100)}%</span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-500 font-mono">—</span>
-                      )}
-                    </td>
-
-                    <td className="p-4">
-                      <span className={`text-[10px] font-mono px-2.5 py-1 rounded-full border ${
-                        res.status === 'ready'
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                          : res.status === 'pending_approval'
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                          : res.status === 'needs_review'
-                          ? 'bg-orange-500/20 text-orange-300 border-orange-500/30'
-                          : 'bg-slate-700/50 text-slate-300 border-slate-600'
-                      }`}>
-                        {res.status.replace('_', ' ')}
-                      </span>
-                    </td>
-
-                    <td className="p-4 pr-6 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link
-                          href={`/resources/${res.id}`}
-                          className="p-3 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-white/10 hover:border-orange-500/30 motion-safe:transition-colors"
-                          aria-label={`Inspect ${res.title}`}
-                          title="Inspect resource"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </Link>
-
-                        {(res.status === 'pending_approval' || res.status === 'needs_review') && <>
-                          <button
-                            disabled={!!actionLoading}
-                            onClick={() => handleDecision(res.id, 'approve')}
-                            className="min-h-11 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                          </button>
-
-                          <button
-                            disabled={!!actionLoading}
-                            onClick={() => handleDecision(res.id, 'reject')}
-                            className="min-h-11 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1 motion-safe:transition-colors disabled:opacity-50"
-                          >
-                            <XCircle className="w-3.5 h-3.5" /> Reject
-                          </button>
-                        </>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className={s.list} aria-label="Resource submissions">
+            {resources.map(res => (
+              <li key={res.id} className={s.row}>
+                <div>
+                  <div className={s.meta}>
+                    <span className={s.status} data-state={res.status}>{res.status.replaceAll('_', ' ')}</span>
+                    <span>{res.resource_type.replaceAll('_', ' ')}</span>
+                  </div>
+                  <h2>{res.title}</h2>
+                  <p>{res.subjects?.name || 'General'}</p>
+                  {!!res.ai_tags?.length && (
+                    <ul className={s.tags} aria-label="Suggested tags">
+                      {res.ai_tags.slice(0, 2).map((tag, index) => <li key={index}>#{tag}</li>)}
+                    </ul>
+                  )}
+                </div>
+                <dl className={s.details}>
+                  <div>
+                    <dt>Uploaded by</dt>
+                    <dd>{res.profiles?.full_name || 'Name unavailable'}{res.profiles?.role && <small> ({res.profiles.role})</small>}</dd>
+                  </div>
+                  <div>
+                    <dt>AI confidence</dt>
+                    <dd>{res.ai_confidence == null ? 'Unavailable' : Math.round(res.ai_confidence * 100) + '%'}</dd>
+                  </div>
+                </dl>
+                <div className={s.actions} role="group" aria-label={res.title}>
+                  <Link href={`/resources/${res.id}`} className={s.control} aria-label={`Inspect ${res.title}`}>
+                    Inspect <ExternalLink aria-hidden />
+                  </Link>
+                  {(res.status === 'pending_approval' || res.status === 'needs_review') && <>
+                    <button disabled={!!actionLoading} className={s.control} data-decision="reject"
+                      onClick={() => handleDecision(res.id, 'reject')}>Reject</button>
+                    <button disabled={!!actionLoading} className={s.control} data-decision="approve"
+                      onClick={() => handleDecision(res.id, 'approve')}>Approve</button>
+                  </>}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>
