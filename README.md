@@ -488,6 +488,13 @@ Run the SQL migration scripts located in `supabase/migrations/` inside your Supa
 6. `supabase/migrations/0006_library_circulation.sql` (Library circulation)
 7. `supabase/migrations/0007_library_inventory.sql` (Library inventory)
 8. `supabase/migrations/0008_vault_publication.sql` (Atomic upload and approval indexing)
+9. `supabase/migrations/0009_academic_records.sql` (Staff edits, revision checks and timetable conflicts)
+
+Apply 0009 before opening the faculty register. Faculty and administrators can manage results, weekly classes and campus notices in the corresponding campus sections. In **Attendance → Faculty roll call**, use **Correct attendance** to change an existing mark by course and date. Use the original roll call form for new classes.
+
+The current access model gives staff campus-wide editing rights. Course rosters use the department and semester in the student profile. They are not an official enrollment feed. Results accept internal marks out of 30 and end-term marks out of 70. Grades are entered by staff. Notices are visible to signed-in campus accounts. Class times cannot overlap for the same cohort, instructor name or room. Edits through the register check the revision that was opened. Direct SQL edits bypass these checks.
+
+Run `npm test` for database and validation checks. Run `python -B scripts/verify_records.py` with the local production app and the browser setup above to exercise the student and faculty screens with simulated data.
 
 Apply migration 0008 before deploying the upload and moderation routes. It installs a service-only publication function. Existing ready resources are unchanged. To check the migration sequence locally, run `npm test` from `athenaeum-app`.
 
