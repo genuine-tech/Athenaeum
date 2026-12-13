@@ -214,12 +214,12 @@
   .details {
     grid-template-columns: 1fr auto;
   }
-  .actions .control {
+  .row .actions .control {
     flex: 1 1 72px;
     padding-inline: 6px;
     font-size: 13px;
   }
-  .actions svg {
+  .row .actions svg {
     display: none;
   }
 }
@@ -293,4 +293,11 @@
 
 .confirm .actions {
   justify-content: flex-end;
+}
+
+@media (max-width: 400px) {
+  .confirm .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
