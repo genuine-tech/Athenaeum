@@ -140,6 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email,
       password,
       options: {
+        emailRedirectTo: new URL('/profile', window.location.origin).href,
         data: {
           full_name: fullName,
         },
@@ -167,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateProfile = async (changes: ProfileEdits) => {
-    if (!user) return { error: 'Sign in to update your profile.' };
+    if (!user || user.id !== activeUserId.current) return { error: 'Sign in to update your profile.' };
 
     try {
       const { data, error } = await supabase
@@ -177,6 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .select('full_name, department, semester')
         .maybeSingle();
 
+      if (activeUserId.current !== user.id) return { error: 'Account changed. Reopen your profile.' };
       if (!error && data) {
         setProfile((current) => current?.id === user.id ? { ...current, ...data } : current);
         return { error: null };
