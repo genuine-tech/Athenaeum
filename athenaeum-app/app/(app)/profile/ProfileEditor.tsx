@@ -108,6 +108,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
             <label htmlFor="profile-name">Full name</label>
             <input
               id="profile-name"
+              maxLength={100}
               ref={nameField}
               autoComplete="name"
               value={name}
@@ -126,6 +127,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
             <label htmlFor="profile-department">Department</label>
             <input
               id="profile-department"
+              maxLength={120}
               value={department}
               list="profile-departments"
               placeholder="Choose or enter a department"
