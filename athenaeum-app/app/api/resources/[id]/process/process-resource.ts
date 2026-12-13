@@ -6,7 +6,7 @@ import { readUploadBytes } from '@/lib/ai/upload-content';
 import { readOfficeText } from '@/lib/ai/office-text';
 
 // F-03: AI Auto-Classification + Chunking + Embedding
-export async function processResource(id: string) {
+export async function processResource(id: string, reviewerId: string | null = null) {
   const supabase = createServiceClient();
 
   try {
@@ -20,7 +20,11 @@ export async function processResource(id: string) {
     if (fetchError || !resource) {
       return NextResponse.json({ error: 'Resource not found' }, { status: 404 });
     }
-    if (resource.status !== 'processing') {
+    const eligible = reviewerId
+      ? ['needs_review', 'pending_approval'].includes(resource.status)
+      : resource.status === 'processing';
+    if (!eligible && reviewerId) return reviewConflict();
+    if (!eligible) {
       return NextResponse.json({ status: resource.status, skipped: true });
     }
 
@@ -39,7 +43,7 @@ export async function processResource(id: string) {
       filePart
     );
 
-    const status = classification.is_academic_content && classification.confidence >= 0.6
+    const status = reviewerId || (classification.is_academic_content && classification.confidence >= 0.6)
       ? 'ready'
       : 'needs_review';
 
@@ -65,38 +69,31 @@ export async function processResource(id: string) {
     const chunks = chunkText(contentForChunking);
     if (chunks.length === 0) chunks.push(classification.summary);
 
+    const metadata = {
+      subject_id: subjectId,
+      resource_type: classification.resource_type,
+      academic_year: classification.academic_year_guess,
+      ai_summary: classification.summary,
+      ai_tags: classification.tags,
+      ai_confidence: classification.confidence,
+      is_academic_content: classification.is_academic_content,
+    };
     if (status === 'ready') {
       const embeddings = await embedTexts(chunks);
       const { data, error } = await supabase.rpc('publish_vault_resource', {
         target_id: id,
-        metadata: {
-          subject_id: subjectId,
-          resource_type: classification.resource_type,
-          academic_year: classification.academic_year_guess,
-          ai_summary: classification.summary,
-          ai_tags: classification.tags,
-          ai_confidence: classification.confidence,
-          is_academic_content: classification.is_academic_content,
-        },
+        reviewer_id: reviewerId,
+        metadata,
         passages: chunks.map((content, i) => ({ content, embedding: embeddings[i] })),
       });
       if (error) throw new Error('Vault publication failed: ' + error.code);
-      if (!data) return NextResponse.json({ skipped: true });
+      if (!data) return reviewerId ? reviewConflict() : NextResponse.json({ skipped: true });
       return NextResponse.json({ classification, status, chunks_created: chunks.length });
     }
 
     const { data: published, error: updateError } = await supabase
       .from('resources')
-      .update({
-        resource_type: classification.resource_type,
-        ai_summary: classification.summary,
-        ai_tags: classification.tags,
-        ai_confidence: classification.confidence,
-        is_academic_content: classification.is_academic_content,
-        academic_year: classification.academic_year_guess,
-        subject_id: subjectId,
-        status,
-      })
+      .update({ ...metadata, status })
       .eq('id', id)
       .eq('status', 'processing')
       .select('id')
@@ -108,6 +105,10 @@ export async function processResource(id: string) {
   } catch (error) {
     console.error('Process error:', error);
 
+    if (reviewerId) {
+      return NextResponse.json({ error: 'Could not index this file. Refresh the queue before retrying approval.' }, { status: 503 });
+    }
+
     // Fallback: set to needs_review
     const { error: reviewError } = await supabase
       .from('resources')
@@ -118,4 +119,8 @@ export async function processResource(id: string) {
 
     return NextResponse.json({ error: 'Processing failed — routed to manual review' }, { status: 500 });
   }
+}
+
+function reviewConflict() {
+  return NextResponse.json({ error: 'This submission has already changed. Refresh the queue.' }, { status: 409 });
 }
