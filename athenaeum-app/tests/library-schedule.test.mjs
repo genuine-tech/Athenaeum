@@ -52,3 +52,45 @@ test("Windows schedule status distinguishes missing, stale, failed and current c
     `], { cwd, encoding: "utf8", timeout: 20000 });
     assert.equal(result.status, 0, result.stderr);
   });
+
+test("upgrading a Windows report preserves the installed mode and refuses custom actions",
+  { skip: process.platform !== "win32" }, () => {
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `
+      $ErrorActionPreference = 'Stop'
+      $prefix = '--experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs'
+      $job = [pscustomobject]@{
+        TaskName = 'Athenaeum-Library-Inventory'
+        State = 'Ready'
+        Description = "Athenaeum library job in $pwd"
+        Actions = @{ WorkingDirectory = $pwd.Path; Execute = 'node.exe'; Arguments = "$prefix preview" }
+        Triggers = @{ Repetition = @{ Interval = 'PT30M' } }
+      }
+      function Get-ScheduledTask { param($TaskPath) $job }
+      function New-ScheduledTaskAction {
+        param($Execute, $WorkingDirectory, $Argument)
+        if ($Execute -ne 'node.exe' -or $WorkingDirectory -ne $pwd.Path) { throw 'Action changed' }
+        return $Argument
+      }
+      function Set-ScheduledTask {
+        param($TaskName, $TaskPath, $Action)
+        if ($TaskName -ne $job.TaskName -or $args.Count) { throw 'Unexpected update' }
+        $job.Actions.Arguments = $Action
+        return 'updated'
+      }
+      $updated = ./scripts/library-schedule.ps1 -Action UpdateIntervalReport
+      if ($updated -ne 'updated' -or $job.Actions.Arguments -ne "$prefix --interval=30 preview") {
+        throw 'Wrong cadence or mode'
+      }
+      if (./scripts/library-schedule.ps1 -Action UpdateIntervalReport) { throw 'Repeated update' }
+      $job.Actions.Arguments = 'custom.exe audit'
+      try {
+        ./scripts/library-schedule.ps1 -Action UpdateIntervalReport
+        throw 'Unexpected success'
+      } catch {
+        if ($_.Exception.Message -ne 'Unexpected job arguments.') { throw }
+        Write-Output 'Custom action preserved'
+      }
+    `], { encoding: "utf8", timeout: 20000 });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Custom action preserved/);
+  });
