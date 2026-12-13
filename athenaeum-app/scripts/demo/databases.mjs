@@ -1,4 +1,4 @@
-export default {
+const databases = {
   "code": "DBMS201",
   "lessons": [
     {
@@ -39,3 +39,5 @@ export default {
     }
   ]
 };
+
+export default databases;

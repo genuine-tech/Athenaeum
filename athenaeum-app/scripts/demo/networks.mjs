@@ -1,4 +1,4 @@
-export default {
+const networks = {
   "code": "CN301",
   "lessons": [
     {
@@ -39,3 +39,5 @@ export default {
     }
   ]
 };
+
+export default networks;

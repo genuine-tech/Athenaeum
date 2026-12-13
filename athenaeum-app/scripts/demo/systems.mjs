@@ -1,4 +1,4 @@
-export default {
+const systems = {
   "code": "OS202",
   "lessons": [
     {
@@ -30,3 +30,5 @@ export default {
     }
   ]
 };
+
+export default systems;

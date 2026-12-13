@@ -1,4 +1,4 @@
-export default {
+const structures = {
   "code": "DS101",
   "lessons": [
     {
@@ -39,3 +39,5 @@ export default {
     }
   ]
 };
+
+export default structures;
