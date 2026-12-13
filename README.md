@@ -434,6 +434,8 @@ $$;
 
 ## 9. Quick Start & Local Deployment Guide
 
+For a production candidate, follow the [release testing guide](athenaeum-app/docs/release-testing.md). It covers a clean install, browser and API checks, recovery testing and optional live Gemini verification.
+
 ### Prerequisites
 - **Node.js**: v18.x or v20.x installed
 - **Supabase Account**: A PostgreSQL instance with the `vector` extension activated
