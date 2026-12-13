@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { receipt } from "../scripts/inventory-receipt.mjs";
+import { publishLatest, receipt } from "../scripts/inventory-receipt.mjs";
 
 test("summaries exclude source data and blocked rows", () => {
   const event = { state: "blocked", issues: [{ message: "PRIVATE" }], url: "PRIVATE", token: "PRIVATE" };
@@ -29,7 +29,9 @@ test("job exit codes reflect failure without overwriting a scheduled receipt dur
   assert.equal(job.status, 1);
   assert.equal(JSON.parse(job.stdout).reason, "missing_database");
   const path = join(cwd, ".inventory-schedule");
+  const latest = await readFile(join(path, "latest.json"), "utf8");
   assert.equal(run("--manual", "audit").status, 1);
+  assert.equal(await readFile(join(path, "latest.json"), "utf8"), latest);
   assert.equal(await readFile(join(path, "audit.json"), "utf8"), job.stdout);
   assert.equal(JSON.parse(await readFile(join(path, "manual", "audit.json"), "utf8")).ok, false);
 });
@@ -56,4 +58,20 @@ test("scheduled preview validates the file while apply refuses an absent baselin
     assert.doesNotMatch(job.stdout, /PRIVATE/);
   }
   assert.deepEqual((await readdir(cwd)).sort(), [".inventory-schedule", "feed.csv"]);
+});
+
+test("changing scheduled modes replaces the latest result and scopes it to the project", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "inventory-latest-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const latest = async () => JSON.parse(await readFile(join(dir, "latest.json"), "utf8"));
+  await publishLatest(dir, { mode: "apply", copies: 2 }, "https://first.example");
+  const first = await latest();
+  assert.match(first.project, /^[a-f0-9]{64}$/);
+  await publishLatest(dir, { mode: "audit", expected: 5 }, "https://second.example");
+  const second = await latest();
+  assert.equal(second.mode, "audit");
+  assert.notEqual(second.project, first.project);
+  assert.equal(second.copies, undefined);
+  assert.doesNotMatch(JSON.stringify(second), /second.example/);
+  assert.deepEqual(await readdir(dir), ["latest.json"]);
 });
