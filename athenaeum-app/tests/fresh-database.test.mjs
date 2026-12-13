@@ -1,3 +1,4 @@
+import { exerciseRecords } from "./academic-records.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -113,6 +114,7 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
       await assert.rejects(publish(student, [passage], faculty), /permission denied/);
     }
   });
+  await exerciseRecords(db, t);
   await db.exec("reset role; set role anon");
   await assert.rejects(query(search, [input, null, null]), /permission denied/);
 });
