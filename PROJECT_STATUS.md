@@ -8,7 +8,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 2. Upload and Resource Vault | Complete | Fresh database setup, supported formats, duplicate handling, moderation, version changes and filtered semantic ranking tested together |
 | 3. Tutor and study aids | Complete | Ask three questions, verify citations against actual passages, check summaries, quizzes and provider failures |
 | 4. Accounts and faculty | Complete | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
-| 5. Academic records | Open | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
+| 5. Academic records | Complete | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
 | 6. Student services | Open | Verify issued documents, fee statements and placement applications with authorized records |
 | 7. Frontend consistency | Open | Review primary student and staff journeys, typography, themes, navigation and empty states |
 | 8. Accessibility and performance | Open | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
@@ -73,4 +73,14 @@ Chromium tests with simulated Auth responses covered signup, profile persistence
 
 The build, strict lint, TypeScript, 99 automated tests and the two-width application smoke checks passed. See [account setup](README.md#account-setup-and-recovery) for test commands.
 
-Next, verify academic records with isolated staff and student fixtures, covering attendance, grades, notices and timetables.
+## Phase 5 verification · 13 December 2026
+
+Migration 0009 is installed in Supabase. The local production app now supports publishing and editing results, weekly classes and notices, plus corrections to saved attendance. Staff access follows the existing campus-wide faculty and administrator roles. Rosters are based on profile department and semester. An authoritative enrollment feed and instructor-specific course assignments are outside this implementation.
+
+A temporary student on live Supabase could load their own campus and attendance views. All four staff registers rejected the student. Staff writes were denied to both the student and guests. The database refused direct student execution and rejected an unauthorized actor. Temporary profiles were removed. No test grades, attendance, announcements or classes were published to the live project.
+
+Isolated PostgreSQL tests verified staff writes, stale revision handling, duplicate grades, publisher attribution and room, instructor and cohort conflict detection. Chromium tests with simulated API responses exercised all four forms and student visibility at 390 and 1366 pixels, including correcting a conflict and confirming edits again. Actual institutional data and a real staff session remain release checks.
+
+All nine migrations ran on a fresh test database. The production build, strict lint, TypeScript, 105 tests and 11-route smoke checks passed.
+
+Next, verify issued documents, fee statements and placement applications with authorized data or isolated fixtures.
