@@ -47,11 +47,13 @@ function Navigation({ path }: { path: string }) {
   const [busy, setBusy] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const header = useRef<HTMLElement>(null);
+  const directory = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const inCampus = campus.some(item => item.href === path);
   const faculty = hasStaffAccess(user);
   useEffect(() => {
     if (!open) return;
+    directory.current?.querySelector("a")?.focus({ preventScroll: true });
     function outside(e: PointerEvent) {
       if (!header.current?.contains(e.target as Node)) setOpen(false);
     }
@@ -121,6 +123,7 @@ function Navigation({ path }: { path: string }) {
           {open ? <X /> : <Menu />}
         </button>
         <nav
+          ref={directory}
           id="directory"
           hidden={!open}
           className={s.menu}
@@ -135,7 +138,10 @@ function Navigation({ path }: { path: string }) {
                     aria-current={path === href ? "page" : undefined}
                     key={href}
                     href={href}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      setOpen(false);
+                      if (path === href) toggle.current?.focus();
+                    }}
                   >
                     <Icon aria-hidden />
                     {name}
