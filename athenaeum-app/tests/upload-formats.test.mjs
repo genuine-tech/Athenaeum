@@ -44,3 +44,20 @@ test("extract only document text and keep slides in numeric order", () => {
   assert.equal(readOfficeText(document, docx), "A < B");
   assert.throws(() => readOfficeText(document, pptx), /No readable text/);
 });
+
+test("hosted multipart cap leaves stored file processing at 25 MiB", async () => {
+  const previous = process.env.NEXT_PUBLIC_UPLOAD_HOST;
+  try {
+    process.env.NEXT_PUBLIC_UPLOAD_HOST = "vercel";
+    const hosted = await import("../lib/upload-file.ts?hosted");
+    const file = { name: "slides.pdf", type: "application/pdf", size: 4 * 1024 * 1024 };
+    assert.equal(hosted.fileIssue(file), null);
+    const issue = hosted.fileIssue({ ...file, size: file.size + 1 });
+    assert.equal(issue.status, 413);
+    assert.match(issue.message, /4 MB/);
+    assert.equal(hosted.maxBytes, 25 * 1024 * 1024);
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_UPLOAD_HOST;
+    else process.env.NEXT_PUBLIC_UPLOAD_HOST = previous;
+  }
+});
