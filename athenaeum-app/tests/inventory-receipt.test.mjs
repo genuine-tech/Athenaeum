@@ -6,6 +6,14 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { publishLatest, receipt } from "../scripts/inventory-receipt.mjs";
 
+function offlineJob(cwd) {
+  return (...args) => spawnSync(process.execPath,
+    ["--experimental-strip-types", resolve("scripts/run-inventory-job.mjs"), ...args], {
+      cwd, env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "" },
+      encoding: "utf8", timeout: 15000,
+    });
+}
+
 test("summaries exclude source data and blocked rows", () => {
   const event = { state: "blocked", issues: [{ message: "PRIVATE" }], url: "PRIVATE", token: "PRIVATE" };
   const report = receipt("apply", event, new Date().toISOString());
@@ -17,11 +25,7 @@ test("summaries exclude source data and blocked rows", () => {
 test("job exit codes reflect failure without overwriting a scheduled receipt during diagnostics", async t => {
   const cwd = await mkdtemp(join(tmpdir(), "inventory-job-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
-  const run = (...args) => spawnSync(process.execPath,
-    ["--experimental-strip-types", resolve("scripts/run-inventory-job.mjs"), ...args], {
-      cwd, env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "" },
-      encoding: "utf8", timeout: 15000,
-    });
+  const run = offlineJob(cwd);
   assert.equal(run("--check", "audit").status, 2);
   assert.equal(run("apply", "--initialize").status, 2);
   assert.deepEqual(await readdir(cwd), []);
@@ -74,4 +78,22 @@ test("changing scheduled modes replaces the latest result and scopes it to the p
   assert.equal(second.copies, undefined);
   assert.doesNotMatch(JSON.stringify(second), /second.example/);
   assert.deepEqual(await readdir(dir), ["latest.json"]);
+});
+
+test("only timed runs may supply the inventory reporting interval", async t => {
+  const cwd = await mkdtemp(join(tmpdir(), "inventory-interval-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const run = offlineJob(cwd);
+  for (const invalid of ["", "4", "15.5", "1441", "bad"]) {
+    assert.equal(run("--interval=" + invalid, "audit").status, 2);
+  }
+  assert.equal(run("--manual", "--interval=15", "audit").status, 2);
+  assert.deepEqual(await readdir(cwd), []);
+  for (const minutes of [5, 15, 1440]) {
+    const job = run("--interval=" + minutes, "audit");
+    assert.equal(job.status, 1);
+    const latest = JSON.parse(await readFile(join(cwd, ".inventory-schedule/latest.json"), "utf8"));
+    assert.equal(latest.intervalMinutes, minutes);
+    assert.equal(latest.reason, "missing_database");
+  }
 });
