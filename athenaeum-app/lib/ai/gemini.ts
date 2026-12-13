@@ -92,10 +92,10 @@ export async function generateAnswer(
         },
       },
     },
-  }, { timeout: 20_000, signal });
+  }, { timeout: 20_000 });
   const prompt = RAG_USER_PROMPT(question, contextChunks, conversationHistory);
   return retryGemini(async () => {
-    const result = await model.generateContent(prompt);
+    const result = await model.generateContent(prompt, { signal });
     return groundedAnswer(JSON.parse(result.response.text()), contextChunks);
   }, signal);
 }
@@ -104,7 +104,8 @@ export async function generateAnswer(
 export async function generateStudyAid(
   aidType: 'summary' | 'quiz' | 'flashcards',
   content: string,
-  filePart?: { data: string; mimeType: string }
+  filePart?: { data: string; mimeType: string },
+  signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new GeminiOperationError('missing key');
@@ -117,7 +118,7 @@ export async function generateStudyAid(
   const parts: Part[] = [{ text: STUDY_AID_PROMPT(aidType, content) }];
   if (filePart) parts.push({ inlineData: filePart });
   return retryGemini(async () => {
-    const result = await model.generateContent(parts);
+    const result = await model.generateContent(parts, { signal });
     return JSON.parse(result.response.text());
-  });
+  }, signal);
 }

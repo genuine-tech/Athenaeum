@@ -1,3 +1,5 @@
+import { GeminiOperationError } from '@/lib/ai/gemini-errors';
+import { uploadSubjectId } from '@/lib/upload-subject';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { readUploadBytes } from '@/lib/ai/upload-content';
@@ -11,6 +13,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  if (!uploadSubjectId(id)) return NextResponse.json({ error: 'Invalid resource.' }, { status: 400 });
   const supabase = createServiceClient();
 
   try {
@@ -40,7 +43,9 @@ export async function POST(
       .limit(1)
       .maybeSingle();
     if (cacheError) throw cacheError;
-    if (cached && readAid(aid_type, cached.content)) return NextResponse.json({ aid: cached });
+    if (cached && readAid(aid_type, cached.content)) {
+      return NextResponse.json({ aid: cached, cached: true });
+    }
 
     // Get resource chunks for content
     const { data: chunks, error: chunkError } = await supabase
@@ -75,7 +80,8 @@ export async function POST(
     }
 
     // Generate study aid with Gemini
-    const aidContent = await generateStudyAid(aid_type, content, filePart);
+    const aidContent = await generateStudyAid(aid_type, content, filePart, request.signal);
+    request.signal.throwIfAborted();
 
     if (!validGeneratedAid(aid_type, aidContent)) {
       return NextResponse.json({ error: 'The study material was incomplete. Try again.' }, { status: 502 });
@@ -94,12 +100,19 @@ export async function POST(
 
     if (saveError) {
       console.error('Save aid error:', saveError);
-      return NextResponse.json({ aid: { content: aidContent } });
+      return NextResponse.json({ aid: { content: aidContent }, cached: false });
     }
 
-    return NextResponse.json({ aid: saved });
+    return NextResponse.json({ aid: saved, cached: false });
   } catch (error) {
-    console.error('Study aid error:', error);
+    if (request.signal.aborted) return new NextResponse(null, { status: 499 });
+    if (error instanceof GeminiOperationError) {
+      const invalid = error.failure === 'invalid response';
+      return NextResponse.json({
+        error: invalid ? 'The study material was incomplete. Try again.' : 'Study generation is temporarily unavailable.',
+      }, { status: invalid ? 502 : 503 });
+    }
+    console.error('Study aid storage unavailable.');
     return NextResponse.json({ error: 'Generation failed. Please try again.' }, { status: 500 });
   }
 }
