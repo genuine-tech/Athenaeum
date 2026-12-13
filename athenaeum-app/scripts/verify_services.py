@@ -19,7 +19,12 @@ def services(page, role):
         if route.request.method == "GET":
             return route.fulfill(json=dict(drives=[drive], applications=applications, isDemo=False, canApply=True))
         assert route.request.post_data_json["drive_id"] == drive["id"]
+        if applications:
+            return route.fulfill(json=dict(application=receipt, created=False, isDemo=False))
         applications.append(receipt)
+        if width == 1366:
+            # Simulate a lost response after a successful insert.
+            return route.abort("failed")
         route.fulfill(status=201, json=dict(application=receipt, created=True, isDemo=False))
 
     pdf = b"%PDF-1.4\nBrowser test only\n%%EOF"
@@ -58,9 +63,19 @@ def services(page, role):
         assert not applications
         button("Apply").click()
         button("Submit application").click()
+        if width == 1366:
+            expect(page.get_by_text("Submission could not be confirmed.", exact=False)).to_be_visible()
+            button("Apply").click()
+            button("Submit application").click()
+            expect(page.get_by_text("Your existing application", exact=False)).to_be_visible()
         expect(page.get_by_text(receipt["id"], exact=True)).to_have_count(1)
         assert applications == [receipt]
         page.goto(base + "/placement?view=applications")
+        expect(page.get_by_text(receipt["id"], exact=True)).to_be_visible()
+        search = page.get_by_label("Search applications by", exact=False)
+        search.fill("unrelated")
+        expect(page.get_by_text("No matching applications")).to_be_visible()
+        search.fill(receipt["id"])
         expect(page.get_by_text(receipt["id"], exact=True)).to_be_visible()
         fits()
         for section, kind in [("hall-ticket", "hall-ticket"), ("fees", "fee-statement")]:
