@@ -8,6 +8,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import AttendanceOverview from "./AttendanceOverview";
 import AttendancePlanner from "./AttendancePlanner";
 import AttendanceHistory, { type AttendanceLog } from "./AttendanceHistory";
+import RecordEditor from "../erp/RecordEditor";
 import FacultyRollCall, { type RosterStudent } from "./FacultyRollCall";
 import AttendanceJumpLink, { historyId, plannerId } from "./AttendanceJumpLink";
 import type { CourseRecord } from "./attendance-math";
@@ -155,6 +156,9 @@ function AttendanceWorkspace() {
           />
         </>
       ) : null}
+      {data && viewingFaculty && user && (
+        <RecordEditor key={"edit-" + user.id} account={user.id} kind="attendance" />
+      )}
       {data && canMarkAttendance && user && (
         <FacultyRollCall
           key={user.id}
