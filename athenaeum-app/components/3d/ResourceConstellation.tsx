@@ -192,8 +192,7 @@ export default function ResourceConstellation({ resources, openResource = resour
   }, [resources]);
 
   const nodeAt = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
