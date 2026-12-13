@@ -10,7 +10,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { accept, fileIssue, normalizeUploadFile } from "@/lib/upload-file";
+import { accept, fileIssue, normalizeUploadFile, uploadLimitMB } from "@/lib/upload-file";
 import s from "./picker.module.css";
 
 function Papers() {
@@ -270,7 +270,7 @@ export default function FilePicker({
           </div>
         )}
         <p id={hint}>
-          PDF, DOCX, PPTX, PNG or JPEG <span>·</span> Up to 25 MB
+          PDF, DOCX, PPTX, PNG or JPEG <span>·</span> Up to {uploadLimitMB} MB
         </p>
       </div>
       {error && (

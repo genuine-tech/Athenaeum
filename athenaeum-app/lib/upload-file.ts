@@ -9,7 +9,9 @@ const types = {
 export const accept = Object.keys(types)
   .map((ext) => "." + ext)
   .join(",");
+// Stored resources can still be read by the AI pipeline at their original limit.
 export const maxBytes = 25 * 1024 * 1024;
+export const uploadLimitMB = process.env.NEXT_PUBLIC_UPLOAD_HOST === "vercel" ? 4 : 25;
 
 export function uploadTitleFromFile(name: string) {
   return name.replace(/\.[^.]+$/, "").replace(/[_\s]+/g, " ").trim();
@@ -38,10 +40,10 @@ export function fileIssue(file: File) {
       status: 400,
       message: "This file is empty. Choose a file with content.",
     };
-  if (file.size > maxBytes)
+  if (file.size > uploadLimitMB * 1024 * 1024)
     return {
       status: 413,
-      message: "This file exceeds 25 MB. Choose a smaller file.",
+      message: `This file exceeds ${uploadLimitMB} MB. Choose a smaller file.`,
     };
   const expected = expectedType(file.name);
   if (!expected)

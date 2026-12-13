@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  env: {
+    // Keep multipart submissions below the function request limit.
+    NEXT_PUBLIC_UPLOAD_HOST: process.env.VERCEL === "1" ? "vercel" : "self-hosted",
+  },
   poweredByHeader: false,
   async headers() {
     return [{
