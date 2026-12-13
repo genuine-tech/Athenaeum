@@ -7,7 +7,7 @@ coverage/
 docs/
 tests/
 scripts/
-supabase/
+supabase/migrations/
 *.tsbuildinfo
 .next/
 node_modules/
