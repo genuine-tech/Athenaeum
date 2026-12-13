@@ -119,4 +119,27 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
   await exercisePlacements(db, t);
   await db.exec("reset role; set role anon");
   await assert.rejects(query(search, [input, null, null]), /permission denied/);
+
+  await t.test("a migrated snapshot restores records and ranked vector retrieval in a new instance", async () => {
+    await db.exec("reset role");
+    const counts = `select
+      (select count(*) from resources) as resources,
+      (select count(*) from resource_chunks) as chunks,
+      (select count(*) from placement_applications) as applications,
+      (select count(*) from profiles) as profiles`;
+    const expected = await query(counts);
+    assert.ok(Object.values(expected[0]).every(value => Number(value) > 0));
+    const params = [input, subjects[0].id, "notes"];
+    const before = await query(search, params);
+    assert.equal(before.length, 1);
+    const snapshot = await db.dumpDataDir();
+    const restored = new PGlite({ extensions: { vector }, loadDataDir: snapshot });
+    try {
+      assert.deepEqual((await restored.query(counts)).rows, expected);
+      await restored.exec("set role service_role");
+      assert.deepEqual((await restored.query(search, params)).rows, before);
+    } finally {
+      await restored.close();
+    }
+  });
 });
