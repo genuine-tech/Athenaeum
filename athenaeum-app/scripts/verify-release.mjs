@@ -46,3 +46,18 @@ for (const path of ["subjects", "erp/records", "resources/upload", "resources/" 
 await check("placement", 401, { action: "apply", drive_id: id });
 await check("search/semantic", 400, { query: "" });
 console.log("Private reads, signed-out writes and invalid search handling passed");
+
+if (process.argv.includes("--semantic")) {
+  const { results, fallback } = await check("search/semantic", 200, {
+    query: "Which algorithm finds shortest paths from one source in a graph with nonnegative edge weights?",
+  });
+  assert.equal(fallback, false, "Semantic search fell back to keywords");
+  assert.ok(results.length > 0);
+  assert.ok(results.slice(0, 5).some(row => /dijkstra/i.test(row.title + " " + row.match_excerpt)));
+  assert.equal(new Set(results.map(row => row.id)).size, results.length);
+  for (const [index, row] of results.entries()) {
+    assert.ok(Number.isFinite(row.similarity) && row.match_excerpt?.trim());
+    if (index) assert.ok(row.similarity <= results[index - 1].similarity);
+  }
+  console.log("Live semantic ranking, unique hits and excerpts passed");
+}
