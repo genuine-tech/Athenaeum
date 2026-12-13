@@ -120,7 +120,7 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
   await db.exec("reset role; set role anon");
   await assert.rejects(query(search, [input, null, null]), /permission denied/);
 
-  await t.test("a migrated snapshot restores records and ranked vector retrieval in a new instance", async () => {
+  await t.test("a migrated snapshot restores records and ranked vector retrieval in a new instance", async restore => {
     await db.exec("reset role");
     const counts = `select
       (select count(*) from resources) as resources,
@@ -138,6 +138,13 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
       assert.deepEqual((await restored.query(counts)).rows, expected);
       await restored.exec("set role service_role");
       assert.deepEqual((await restored.query(search, params)).rows, before);
+      await restore.test("restored private operations still deny unprivileged roles", async () => {
+        for (const role of ["anon", "authenticated"]) {
+          await restored.exec("reset role; set role " + role);
+          await assert.rejects(restored.query(search, params), { code: "42501" });
+          await assert.rejects(restored.query("select apply_for_placement(null, null)"), { code: "42501" });
+        }
+      });
     } finally {
       await restored.close();
     }
