@@ -1,3 +1,4 @@
+import { GeminiOperationError } from "@/lib/ai/gemini-errors";
 import { keywordMatches } from "../search/semantic/keyword-matches";
 import type { Evidence, Passage } from "@/lib/ai/tutor-evidence";
 import { uploadSubjectId } from "@/lib/upload-subject";
@@ -145,9 +146,9 @@ export async function POST(request: NextRequest) {
       answer = result.answer;
       citedResourceIds = result.citedResourceIds;
       if (!evidence.length) mode = "no_evidence";
-    } catch {
+    } catch (error) {
       if (request.signal.aborted) return new NextResponse(null, { status: 499 });
-      console.warn("Tutor could not produce a verified answer.");
+      console.warn("Tutor verification failed", error instanceof GeminiOperationError ? error.failure : "retrieval unavailable");
       const titles = new Map<string, string>();
       for (const chunk of contextChunks) titles.set(chunk.resourceId, chunk.resourceTitle);
       if (!titles.size && message.trim().length <= 160) {

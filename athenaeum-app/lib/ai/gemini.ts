@@ -75,6 +75,7 @@ export async function generateAnswer(
     systemInstruction: RAG_SYSTEM_PROMPT,
     generationConfig: {
       responseMimeType: 'application/json',
+      maxOutputTokens: 4096,
       responseSchema: {
         type: SchemaType.OBJECT, required: ['parts'],
         properties: {
@@ -92,7 +93,7 @@ export async function generateAnswer(
         },
       },
     },
-  }, { timeout: 20_000 });
+  }, { timeout: 45_000 });
   const prompt = RAG_USER_PROMPT(question, contextChunks, conversationHistory);
   return retryGemini(async () => {
     const result = await model.generateContent(prompt, { signal });
