@@ -37,6 +37,9 @@ def verify(browser):
     total = picker.locator("option").count()
     assert total >= 2, "Use a seeded Vault with at least two results"
     print("Resources available to keyboard users", total)
+    tree = region.aria_snapshot()
+    for name in ('button "Play motion"', 'combobox "Choose a resource"', 'link "Open resource"'):
+        assert name in tree, name
     scan(page)
     picker.focus()
     page.keyboard.press("End")
