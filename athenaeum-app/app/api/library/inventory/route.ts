@@ -1,3 +1,5 @@
+import { compareEditions } from "@/lib/catalogue-comparison.mjs";
+import manifest from "@/supabase/library/open-books.json";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { inventoryFreshness } from "@/lib/inventory-freshness";
@@ -59,9 +61,20 @@ export function PUT(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    const user = await requestUser(request, createServiceClient());
+    const db = createServiceClient();
+    const user = await requestUser(request, db);
     if (!user) return reply({ error: "Sign in again to view inventory." }, 401);
     if (campusRole(user) !== "admin") return denied();
+
+    if (new URL(request.url).searchParams.get("view") === "editions") {
+      const { data, error } = await db.from("library_books")
+        .select("read_url,title,authors,category,course_code")
+        .in("read_url", manifest.map(book => book.read_url))
+        .abortSignal(AbortSignal.timeout(10000));
+      if (error || !data) return reply({ error: "Couldn’t compare digital titles." }, 503);
+      const editions = compareEditions(data, manifest);
+      return reply({ editions, checkedAt: new Date().toISOString() });
+    }
 
     // A deployment without a local worker has no result to display.
     const file = await readFile(".inventory-schedule/latest.json", "utf8").catch(error => {
