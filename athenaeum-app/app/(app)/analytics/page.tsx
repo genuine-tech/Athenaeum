@@ -20,7 +20,7 @@ export default function AnalyticsPage() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const { user } = useAuth();
-  const canAddSubject = hasStaffAccess(user);
+  const isStaff = hasStaffAccess(user);
   const hasResources = Boolean(data && data.totalResources > 0);
 
   useEffect(() => {
@@ -68,19 +68,19 @@ export default function AnalyticsPage() {
           <h1>Campus <em>analytics</em></h1>
           <p>Resource Vault activity and subject coverage.</p>
         </div>
-        {(hasResources || canAddSubject) && (
+        {(hasResources || isStaff) && (
           <div className={styles.mastheadActions}>
             {hasResources && (
               <Link className={styles.secondary} href="/upload">
                 <Upload aria-hidden="true" /> Upload a resource
               </Link>
             )}
-            {canAddSubject && user && <AddSubject key={user.id} account={user.id} onCreated={refreshAnalytics} />}
+            {isStaff && user && <AddSubject key={user.id} account={user.id} onCreated={refreshAnalytics} />}
           </div>
         )}
       </header>
 
-      <AnalyticsOverview data={data} loading={loading} failed={loadFailed} onRefresh={refreshAnalytics} />
+      <AnalyticsOverview canReview={isStaff} data={data} loading={loading} failed={loadFailed} onRefresh={refreshAnalytics} />
 
       {data && (
         <>

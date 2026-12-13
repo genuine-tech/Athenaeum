@@ -29,11 +29,13 @@ const loadedTime = new Intl.DateTimeFormat("en-IN", {
 });
 
 export function AnalyticsOverview({
+  canReview,
   data,
   loading,
   failed,
   onRefresh,
 }: {
+  canReview: boolean;
   data: AnalyticsOverviewData | null;
   loading: boolean;
   failed: boolean;
@@ -146,9 +148,11 @@ export function AnalyticsOverview({
               {count.format(data.pendingModeration)}
             </dd>
             <dd className={styles.metricNote}>
-              <Link href="/moderation">
-                Moderation queue <ArrowUpRight aria-hidden="true" />
-              </Link>
+              {canReview ? (
+                <Link href="/moderation">
+                  Moderation queue <ArrowUpRight aria-hidden="true" />
+                </Link>
+              ) : "Reviewed by faculty"}
             </dd>
           </div>
           <div className={styles.metric}>
