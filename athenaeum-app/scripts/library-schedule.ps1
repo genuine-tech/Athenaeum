@@ -70,14 +70,14 @@ $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1)
 # Validate using the same Node binary, working directory and environment as the task.
 Push-Location -LiteralPath $root
 try {
-    & $node --experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs --check $Mode.ToLowerInvariant()
+    & $node --experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs --interval=$Minutes --check $Mode.ToLowerInvariant()
     if ($LASTEXITCODE -ne 0) { throw 'Schedule configuration failed validation.' }
 } finally {
     Pop-Location
 }
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$arguments = "--experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs $($Mode.ToLowerInvariant())"
+$arguments = "--experimental-strip-types --env-file-if-exists=.env.local scripts/run-inventory-job.mjs --interval=$Minutes $($Mode.ToLowerInvariant())"
 $job = New-ScheduledTaskAction -Execute $node -WorkingDirectory $root -Argument $arguments
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $Minutes)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 4) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
