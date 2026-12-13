@@ -474,6 +474,13 @@ Run the SQL migration scripts located in `supabase/migrations/` inside your Supa
 5. `supabase/migrations/0005_faculty_access.sql` (Administrator-assigned roles and student signup defaults)
 6. `supabase/migrations/0006_library_circulation.sql` (Library circulation)
 7. `supabase/migrations/0007_library_inventory.sql` (Library inventory)
+8. `supabase/migrations/0008_vault_publication.sql` (Atomic upload and approval indexing)
+
+Apply migration 0008 before deploying the upload and moderation routes. It installs a service-only publication function. Existing ready resources are unchanged. To check the migration sequence locally, run `npm test` from `athenaeum-app`.
+
+The upload receipt confirms storage. Search visibility starts when classification and all embeddings are saved together. A failed processing job goes to manual review. Approving a queued file runs classification and indexing again, which uses Gemini quota. If approval returns 503, refresh the queue and check storage access and Gemini availability before retrying. A 409 means the review state changed. Avoid setting `status` to `ready` by hand, as that bypasses indexing.
+
+A similarity above 0.90 on the first passage marks a possible duplicate. The earlier edition explicitly selected for a revision is excluded from duplicate matching. Both editions remain searchable until archived.
 
 ### 5. Optional Academic Demo Data
 
