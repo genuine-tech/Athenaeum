@@ -10,10 +10,11 @@ async function liveCampus(request: Request) {
   const profile = await db.from('profiles').select('department,semester').eq('id', user.id).single();
   if (profile.error) throw profile.error;
   const { department, semester } = profile.data;
+  const cohort = department?.trim().toLowerCase();
   const [schedule, results, notices, catalog] = await Promise.all([
-    department && semester ? db.from('timetable_slots')
-      .select('day_of_week,start_time,end_time,subject_id,faculty_name,room')
-      .eq('department', department).eq('semester', semester).order('start_time') : null,
+    cohort && semester ? db.from('timetable_slots')
+      .select('day_of_week,start_time,end_time,subject_id,faculty_name,room,department', { count: 'exact' })
+      .eq('semester', semester).order('start_time') : null,
     db.from('student_grades').select('id,semester,subject_id,internal_marks,end_term_marks,grade,credits')
       .eq('student_id', user.id).order('semester', { ascending: false }).order('created_at'),
     db.from('college_notices').select('id,title,category,urgent,published_at,published_by,content')
@@ -27,7 +28,8 @@ async function liveCampus(request: Request) {
     const course = courses.get(id);
     return { code: course?.code ?? '', subject: course?.name ?? 'Course unavailable' };
   }
-  const slots = schedule?.data ?? [];
+  if (schedule && schedule.count !== schedule.data.length) throw Error('Incomplete timetable');
+  const slots = (schedule?.data ?? []).filter(row => row.department?.trim().toLowerCase() === cohort);
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' });
   return NextResponse.json({
     isDemo: false,
