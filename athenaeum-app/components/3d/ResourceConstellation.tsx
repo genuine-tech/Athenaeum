@@ -2,7 +2,8 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
+import { Orbit, ExternalLink } from 'lucide-react';
 import { resourceHref } from '@/lib/vault-navigation';
 
 interface ResourceNode {
@@ -58,6 +59,8 @@ export default function ResourceConstellation({ resources, openResource = resour
     running.current = playing;
     redraw.current();
   }, [playing]);
+  const [selection, select] = useState('');
+  const selected = resources.find(resource => resource.id === selection) ?? resources[0];
   const router = useRouter();
   const nodesRef = useRef<ResourceNode[]>([]);
   const hover = useRef<ResourceNode | null>(null);
@@ -71,6 +74,7 @@ export default function ResourceConstellation({ resources, openResource = resour
     let animationFrameId = 0;
     let visible = false;
     const edges: [ResourceNode, ResourceNode][] = [];
+    let labelSpace = 0;
     let width = 0;
     let height = 0;
     // Use repeatable anchors so pointing at a resource never reshuffles its neighbors.
@@ -83,6 +87,7 @@ export default function ResourceConstellation({ resources, openResource = resour
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       const columns = Math.max(1, Math.ceil(Math.sqrt(resources.length * width / Math.max(height, 1))));
       const rows = Math.ceil(resources.length / columns);
+      labelSpace = width / columns - 14;
       nodesRef.current = resources.map((r, i) => {
         const row = Math.floor(i / columns);
         const count = Math.min(columns, resources.length - row * columns);
@@ -154,8 +159,9 @@ export default function ResourceConstellation({ resources, openResource = resour
         ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
         ctx.font = '10px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'center';
-        const label = node.title.length > 18 ? node.title.slice(0, 16) + '...' : node.title;
-        ctx.fillText(label, node.x, node.y + node.radius + 14);
+        const limit = Math.max(3, Math.floor(labelSpace / 6));
+        const label = node.title.length > limit ? node.title.slice(0, limit - 1) + '…' : node.title;
+        ctx.fillText(label, node.x, node.y + node.radius + 14, Math.max(1, labelSpace));
       });
 
       if (running.current) animationFrameId = requestAnimationFrame(render);
@@ -220,57 +226,49 @@ export default function ResourceConstellation({ resources, openResource = resour
     if (target) router.push(openResource(target.id));
   };
 
+  if (!selected) return null;
   return (
-    <div className="relative w-full h-[480px] rounded-3xl overflow-hidden glass-panel border border-white/10 p-2">
-      <button type="button" onClick={() => setPlaying(value => !value)}
-        className="absolute top-3 right-3 z-20 min-h-11 rounded-lg bg-[var(--panel)] px-3 text-[var(--ink)]">
-        {playing ? 'Pause motion' : 'Play motion'}
-      </button>
-      <div className="absolute top-4 left-6 z-10 pointer-events-none">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-orange-400" />
-          <span className="text-xs font-mono uppercase tracking-wider text-white font-bold">
-            F-12 Resource Constellation Graph
-          </span>
-        </div>
-        <p className="text-[11px] text-slate-400 mt-0.5">
-          Interactive knowledge topology · Lines connect resources sharing curriculum topics
-        </p>
+    <section aria-label="Resource constellation"
+      className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-3 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-semibold text-[var(--ink)]">
+          <Orbit aria-hidden className="size-5 text-[var(--accent)]" /> Resource constellation
+        </h2>
+        <button type="button" onClick={() => setPlaying(value => !value)}
+          className="min-h-11 rounded-lg border border-[var(--line)] px-3 text-sm font-semibold text-[var(--ink)]">
+          {playing ? 'Pause motion' : 'Play motion'}
+        </button>
       </div>
-
-      {/* Interactive Canvas */}
-      <canvas
-        ref={canvasRef}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        onClick={handleClick}
-        className="w-full h-full cursor-pointer select-none"
-      />
-
-      {/* Floating Hover Card */}
-      {hoveredNode && (
-        <div 
-          className="absolute bottom-4 right-6 z-20 glass-luxury-card p-4 max-w-xs pointer-events-none animate-in fade-in"
-          style={{ borderColor: hoveredNode.color }}
-        >
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span 
-              className="text-[9px] font-mono px-2 py-0.5 rounded-full uppercase"
-              style={{ backgroundColor: `${hoveredNode.color}22`, color: hoveredNode.color }}
-            >
-              {hoveredNode.resourceType.replace('_', ' ')}
-            </span>
-            <span className="text-[10px] font-mono text-slate-400">
-              📚 {hoveredNode.subjectName}
-            </span>
+      <p className="my-3 text-sm text-[var(--muted)]" id="constellation-help">
+        Lines connect resources in the same subject. Choose a title below or tap a point to open it.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Choose a resource" aria-describedby="constellation-help"
+          value={selected.id} onChange={event => select(event.target.value)}
+          className="min-h-11 min-w-0 max-w-full flex-1 basis-56 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 text-[var(--ink)]">
+          {resources.map(resource => (
+            <option key={resource.id} value={resource.id}>
+              {resource.subjects?.name || 'General'} — {resource.title}
+            </option>
+          ))}
+        </select>
+        <Link href={openResource(selected.id)} prefetch={false}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--action)] px-4 text-sm font-semibold text-[var(--action-ink)]">
+          Open resource <ExternalLink aria-hidden className="size-4" />
+        </Link>
+      </div>
+      <div className="relative mt-4 rounded-xl bg-[#0b101b]">
+        <canvas ref={canvasRef} aria-hidden="true"
+          onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} onClick={handleClick}
+          className="block h-[480px] w-full cursor-pointer select-none" />
+        {hoveredNode && (
+          <div aria-hidden="true"
+            className="pointer-events-none absolute right-2 bottom-2 left-2 rounded-xl border border-slate-600 bg-slate-900 p-3 text-sm wrap-anywhere text-white sm:left-auto sm:max-w-xs">
+            <p className="text-xs text-slate-300">{hoveredNode.subjectName} · {hoveredNode.resourceType.replaceAll('_', ' ')}</p>
+            <p className="mt-1 font-semibold">{hoveredNode.title}</p>
           </div>
-          <h4 className="text-xs font-bold text-white mb-1">{hoveredNode.title}</h4>
-          <p className="text-[10px] text-orange-300 flex items-center gap-1 font-mono">
-            <span>Click node to view full document &amp; study aids</span>
-            <ExternalLink className="w-3 h-3" />
-          </p>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   );
 }
