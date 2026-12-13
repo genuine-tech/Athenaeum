@@ -27,18 +27,22 @@ export function requestReset(email: string) {
   });
 }
 
-// Consume the single-use code before removing the flow ID from the address bar.
+// Keep the callback code out of browser history while the exchange is in flight.
 // A normal application session is never accepted as proof of a reset request.
 export async function openResetLink() {
   const url = new URL(window.location.href);
   const code = url.searchParams.get("code");
-  try {
-    if (!code || url.searchParams.has("error") || url.hash.includes("error=")) return null;
-    const { data, error } = await recoveryAuth().exchangeCodeForSession(code);
-    return error ? null : data.user?.id ?? null;
-  } finally {
-    window.history.replaceState(window.history.state, "", resetPath);
+  const flowId = url.searchParams.get("sb_flow_id");
+  if (!url.search && !url.hash) return { step: "request" } as const;
+  window.history.replaceState(window.history.state, "", resetPath);
+  if (!code || url.searchParams.has("error") || url.hash.includes("error=")) {
+    return { step: "expired" } as const;
   }
+  const { data, error } = await recoveryAuth().exchangeCodeForSession(
+    code, flowId === null ? undefined : { flowId },
+  );
+  if (error || !data.user) return { step: "expired" } as const;
+  return { step: "change", account: data.user.id } as const;
 }
 
 export async function savePassword(account: string, password: string) {

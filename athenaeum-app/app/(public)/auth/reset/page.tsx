@@ -26,15 +26,10 @@ export default function ResetPage() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const url = new URL(window.location.href);
-    if (!url.search && !url.hash) {
-      setStep("request");
-      return;
-    }
-    void openResetLink().catch(() => null).then(id => {
-      account.current = id;
-      setStep(id ? "change" : "expired");
-    });
+    void openResetLink().then(result => {
+      account.current = result.step === "change" ? result.account : null;
+      setStep(result.step);
+    }).catch(() => setStep("expired"));
   }, []);
 
   useEffect(() => {
