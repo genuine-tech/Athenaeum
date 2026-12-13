@@ -147,22 +147,31 @@ export default function ModerationPage() {
         ))}
       </div>
 
-      {actionError && <p role="alert">{actionError}</p>}
+      {actionError && <p className={s.error} role="alert">{actionError}</p>}
       <div className={s.queue}>
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 text-orange-400 motion-safe:animate-spin mb-2" />
-            <span className="text-xs font-mono text-slate-400">Loading moderation records...</span>
+          <div className={s.state} role="status">
+            <Loader2 aria-hidden className="motion-safe:animate-spin" />
+            Loading submissions…
           </div>
         ) : !result?.rows ? (
-          <p role="alert" className="p-6">The queue couldn’t load. Use Refresh to try again.</p>
+          <div className={s.state} role="alert">
+            <h2>Couldn’t load submissions</h2>
+            <p>Check your connection and try again.</p>
+            <button className={s.control} onClick={() => refresh(n => n + 1)}>Try again</button>
+          </div>
         ) : resources.length === 0 ? (
-          <div className="text-center py-20 px-6">
-            <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-3 opacity-80" />
-            <h3 className="text-base font-bold text-[var(--ink)] mb-1">No resources in this view</h3>
-            <p className="text-sm text-[var(--muted)] max-w-sm mx-auto">
-              Choose another view or refresh to check for new submissions.
-            </p>
+          <div className={s.state} role="status">
+            <CheckCircle2 aria-hidden />
+            <h2>No resources in this view</h2>
+            <p>{activeTab === 'pending' ? 'No submissions are waiting for approval.'
+              : activeTab === 'review' ? 'No resources have been flagged for review.'
+              : 'Submissions will appear here when someone uploads a resource.'}</p>
+            {activeTab !== 'all' && (
+              <button className={s.control} onClick={() => { setActionError(''); setActiveTab('all'); }}>
+                View all resources
+              </button>
+            )}
           </div>
         ) : (
           <ul className={s.list} aria-label="Resource submissions">

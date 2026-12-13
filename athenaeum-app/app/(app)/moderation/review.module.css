@@ -117,6 +117,10 @@
   border-radius: 18px;
 }
 
+.list {
+  list-style: none;
+}
+
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(160px, 21%) auto;
@@ -218,4 +222,37 @@
   .actions svg {
     display: none;
   }
+}
+
+.state {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: clamp(32px, 7cqi, 72px) 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.state > svg {
+  color: var(--accent);
+  width: 32px;
+  height: 32px;
+}
+
+.state h2 {
+  color: var(--ink);
+  font: 400 26px/1.2 var(--display-font);
+  letter-spacing: -.03em;
+}
+
+.state button {
+  margin-top: 8px;
+  color: var(--ink);
+}
+
+.error {
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
 }
