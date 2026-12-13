@@ -6,7 +6,7 @@ export const metadata = { title: "Account access · Athenaeum" };
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
   return (
-    <main id="main" className={s.page}>
+    <main id="main" tabIndex={-1} className={s.page}>
       <aside className={s.art} aria-hidden="true">
         <Image
           src="/athenaeum.webp"

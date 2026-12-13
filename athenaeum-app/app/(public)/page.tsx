@@ -57,7 +57,7 @@ export default function LandingPage() {
   const example = demoQueries[active];
   return (
     <div className={s.home}>
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className={s.hero}>
           <div>
             <p className={s.label}>Campus knowledge library</p>
