@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { inventoryFreshness } from "@/lib/inventory-freshness";
 import { inventoryStatus } from "@/lib/inventory-status";
 import { campusRole } from "@/lib/campus-access";
 import { readInventoryBody, validateInventoryCsv } from "@/lib/inventory-csv";
@@ -71,9 +72,10 @@ export async function GET(request: Request) {
     const source = JSON.parse(file);
     const project = createHash("sha256").update(process.env.NEXT_PUBLIC_SUPABASE_URL!).digest("hex");
     if (source.project !== project) return reply({ latest: null });
-    const latest = inventoryStatus(source);
+    const now = Date.now();
+    const latest = inventoryStatus(source, now);
     if (!latest) throw new Error("Invalid receipt");
-    return reply({ latest });
+    return reply({ latest, freshness: inventoryFreshness(latest.finished, source.intervalMinutes, now) });
   } catch {
     return reply({ error: "Couldn’t read the last inventory check." }, 503);
   }
