@@ -76,7 +76,8 @@ export function useIssuedDocument(account: string, kind: DocumentKind) {
       const response = await campusRequest(`/api/erp/${kind}?download=1`, account, {
         signal, headers: { "If-Match": '"' + record.revision + '"' },
       });
-      if ([404, 410, 412].includes(response.status)) {
+      if ([404, 410, 412].includes(response.status) ||
+          (response.ok && response.headers.get("etag") !== '"' + record.revision + '"')) {
         setDownload("changed");
         return;
       }
