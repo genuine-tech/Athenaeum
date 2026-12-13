@@ -460,6 +460,19 @@ GEMINI_API_KEY="AIzaSyYourGeminiApiKey"
 
 Create the key in [Google AI Studio](https://aistudio.google.com/app/apikey) and replace `GEMINI_API_KEY` in the ignored `athenaeum-app/.env.local`. Keep the key server-side and restart the app after changing it. Run `npm run check:gemini` from `athenaeum-app` to check access to the upload classification and embedding models without printing the key.
 
+#### Account setup and recovery
+
+The app sends signup confirmations to `/profile` and password resets to `/auth/reset` on the origin used to start the request. Include both URLs for each approved origin in Supabase Auth redirect settings. For the local production checks these are `http://127.0.0.1:3002/profile` and `http://127.0.0.1:3002/auth/reset`. Verify the actual hosted origin and inbox delivery before release.
+
+Start from **Forgot password?** on the sign-in page. Open the latest email link in the same browser profile on the same device. A new tab works. The recovery session stays in memory, so a refresh during password entry requires a new link. Public signup creates a student. Campus roles come from administrator-managed account metadata.
+
+To test the account screens without sending mail, run the app on port 3002, install Python Playwright and Chromium, then run these checks from `athenaeum-app`. Set `APP_URL` to change the local origin. The scripts use simulated Supabase responses.
+
+```bash
+python -B scripts/verify_recovery.py
+python -B scripts/verify_accounts.py
+```
+
 ### 3. Install Dependencies
 ```bash
 npm install
