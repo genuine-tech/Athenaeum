@@ -13,8 +13,8 @@ interface ResourceNode {
   upvotes: number;
   x: number;
   y: number;
-  vx: number;
-  vy: number;
+  homeX: number;
+  homeY: number;
   radius: number;
   color: string;
 }
@@ -45,7 +45,7 @@ export default function ResourceConstellation({ resources, openResource = resour
   const [hoveredNode, setHoveredNode] = useState<ResourceNode | null>(null);
   const router = useRouter();
   const nodesRef = useRef<ResourceNode[]>([]);
-  const mouseRef = useRef<{ x: number; y: number; isDown: boolean }>({ x: -1000, y: -1000, isDown: false });
+  const hover = useRef<ResourceNode | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -54,33 +54,32 @@ export default function ResourceConstellation({ resources, openResource = resour
     if (!ctx) return;
 
     let animationFrameId: number;
-    const width = canvas.parentElement?.clientWidth || 800;
-    const height = 480;
-
-    canvas.width = width * window.devicePixelRatio;
-    canvas.height = height * window.devicePixelRatio;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
-
-    // Initialize nodes with positions around center
-    nodesRef.current = resources.map((r, i) => {
-      const angle = (i / Math.max(1, resources.length)) * Math.PI * 2;
-      const distance = 100 + Math.random() * 120;
-      return {
-        id: r.id,
-        title: r.title,
-        subjectName: r.subjects?.name || 'General',
-        resourceType: r.resource_type,
-        upvotes: r.upvotes || 0,
-        x: width / 2 + Math.cos(angle) * distance,
-        y: height / 2 + Math.sin(angle) * distance,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        radius: Math.min(24, Math.max(12, 10 + (r.upvotes || 0) * 1.5)),
-        color: typeColors[r.resource_type] || '#EA580C',
-      };
-    });
+    let width = 0;
+    let height = 0;
+    // Use repeatable anchors so pointing at a resource never reshuffles its neighbors.
+    const layout = () => {
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      const columns = Math.max(1, Math.ceil(Math.sqrt(resources.length * width / Math.max(height, 1))));
+      const rows = Math.ceil(resources.length / columns);
+      nodesRef.current = resources.map((r, i) => {
+        const row = Math.floor(i / columns);
+        const count = Math.min(columns, resources.length - row * columns);
+        const x = width * (i % columns + 0.5) / count;
+        const y = (height - 30) * (row + 0.5) / rows;
+        return {
+          id: r.id, title: r.title, subjectName: r.subjects?.name || 'General',
+          resourceType: r.resource_type, upvotes: r.upvotes || 0,
+          homeX: x, homeY: y, x, y,
+          radius: Math.min(21, Math.max(12, 10 + (r.upvotes || 0) * 1.5)),
+          color: typeColors[r.resource_type] || '#EA580C',
+        };
+      });
+    };
 
     const render = () => {
       ctx.clearRect(0, 0, width, height);
@@ -109,38 +108,13 @@ export default function ResourceConstellation({ resources, openResource = resour
         }
       }
 
-      // Update node physics
-      nodes.forEach((node) => {
-        // Slight drift towards center
-        const cx = width / 2;
-        const cy = height / 2;
-        node.vx += (cx - node.x) * 0.0002;
-        node.vy += (cy - node.y) * 0.0002;
-
-        // Mouse repulsion
-        const mdx = node.x - mouseRef.current.x;
-        const mdy = node.y - mouseRef.current.y;
-        const mdist = Math.sqrt(mdx * mdx + mdy * mdy);
-        if (mdist < 140 && mdist > 0) {
-          const force = (1 - mdist / 140) * 1.5;
-          node.vx += (mdx / mdist) * force;
-          node.vy += (mdy / mdist) * force;
+      const time = performance.now() / 1500;
+      nodes.forEach((node, i) => {
+        const isHovered = hover.current?.id === node.id;
+        if (!isHovered) {
+          node.x = node.homeX + 5 * Math.sin(time + i * 2.4);
+          node.y = node.homeY + 5 * Math.cos(time + i * 2.4);
         }
-
-        // Apply velocity with damping
-        node.x += node.vx;
-        node.y += node.vy;
-        node.vx *= 0.94;
-        node.vy *= 0.94;
-
-        // Screen boundaries
-        if (node.x < node.radius) { node.x = node.radius; node.vx *= -1; }
-        if (node.x > width - node.radius) { node.x = width - node.radius; node.vx *= -1; }
-        if (node.y < node.radius) { node.y = node.radius; node.vy *= -1; }
-        if (node.y > height - node.radius) { node.y = height - node.radius; node.vy *= -1; }
-
-        // Draw node glow
-        const isHovered = hoveredNode?.id === node.id;
         const gradient = ctx.createRadialGradient(node.x, node.y, 0, node.x, node.y, node.radius * 2.2);
         gradient.addColorStop(0, node.color);
         gradient.addColorStop(1, 'transparent');
@@ -172,18 +146,22 @@ export default function ResourceConstellation({ resources, openResource = resour
       animationFrameId = requestAnimationFrame(render);
     };
 
+    layout();
+    const resize = new ResizeObserver(layout);
+    resize.observe(canvas);
     render();
 
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [resources, hoveredNode]);
+    return () => {
+      resize.disconnect();
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, [resources]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    mouseRef.current.x = x;
-    mouseRef.current.y = y;
 
     // Check hit test
     const hit = nodesRef.current.find((n) => {
@@ -192,12 +170,12 @@ export default function ResourceConstellation({ resources, openResource = resour
       return Math.sqrt(dx * dx + dy * dy) < n.radius + 6;
     });
 
+    hover.current = hit ?? null;
     setHoveredNode(hit || null);
   };
 
   const handleMouseLeave = () => {
-    mouseRef.current.x = -1000;
-    mouseRef.current.y = -1000;
+    hover.current = null;
     setHoveredNode(null);
   };
 
