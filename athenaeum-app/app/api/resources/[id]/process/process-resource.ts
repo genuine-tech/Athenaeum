@@ -1,3 +1,4 @@
+import { matchUploadSubject } from '@/lib/upload-subject';
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { classifyResource, embedTexts } from '@/lib/ai/gemini';
@@ -49,14 +50,9 @@ export async function processResource(id: string, reviewerId: string | null = nu
 
     let subjectId = resource.subject_id;
     if (!subjectId) {
-      const { data: matchedSubject } = await supabase
-        .from('subjects')
-        .select('id')
-        .ilike('name', `%${classification.subject_guess}%`)
-        .limit(1)
-        .single();
-
-      subjectId = matchedSubject?.id ?? null;
+      const { data: subjects, error } = await supabase.from('subjects').select('id,code,name');
+      if (error) throw new Error('Could not resolve the subject.');
+      subjectId = matchUploadSubject(classification.subject_guess, subjects ?? []);
     }
 
     // Step 3: Chunk and embed text
