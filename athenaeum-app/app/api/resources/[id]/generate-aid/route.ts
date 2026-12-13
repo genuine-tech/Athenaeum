@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { readUploadBytes } from '@/lib/ai/upload-content';
 import { readOfficeText } from '@/lib/ai/office-text';
-import { readAid } from '@/lib/study-aid';
+import { readAid, validGeneratedAid } from '@/lib/study-aid';
 import { generateStudyAid } from '@/lib/ai/gemini';
 
 // F-09: AI Study Aid Generation
@@ -77,7 +77,7 @@ export async function POST(
     // Generate study aid with Gemini
     const aidContent = await generateStudyAid(aid_type, content, filePart);
 
-    if (!readAid(aid_type, aidContent)) {
+    if (!validGeneratedAid(aid_type, aidContent)) {
       return NextResponse.json({ error: 'The study material was incomplete. Try again.' }, { status: 502 });
     }
 

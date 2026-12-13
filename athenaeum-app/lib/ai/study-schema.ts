@@ -10,7 +10,7 @@ export const studySchema: Record<Kind, ResponseSchema> = {
   summary: record({ summary: text }),
   quiz: record({
     questions: {
-      type: SchemaType.ARRAY,
+      type: SchemaType.ARRAY, minItems: 5, maxItems: 8,
       items: record({
         question: text,
         options: { type: SchemaType.ARRAY, items: text, minItems: 4, maxItems: 4 },
@@ -20,6 +20,6 @@ export const studySchema: Record<Kind, ResponseSchema> = {
     },
   }),
   flashcards: record({
-    cards: { type: SchemaType.ARRAY, items: record({ front: text, back: text }) },
+    cards: { type: SchemaType.ARRAY, minItems: 8, maxItems: 12, items: record({ front: text, back: text }) },
   }),
 };

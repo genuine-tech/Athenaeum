@@ -70,3 +70,23 @@ export function readAid(kind: Kind, value: unknown): Aid | null {
   if (!entries.every(card => nonempty(card?.front) && nonempty(card?.back))) return null;
   return { kind, cards: entries.map(({ front, back }) => ({ front: front.trim(), back: back.trim() })) };
 }
+
+// Keep older and instructor-authored decks readable. Apply the generation
+// contract only to new model output, before it can enter the shared cache.
+export function validGeneratedAid(kind: Kind, value: unknown) {
+  const aid = readAid(kind, value);
+  if (!aid) return false;
+  const distinct = (items: string[]) =>
+    new Set(items.map(item => item.trim().toLowerCase().replace(/\s+/g, " "))).size === items.length;
+  switch (aid.kind) {
+    case "summary":
+      return aid.text.split(/\s+/).length <= 500;
+    case "quiz":
+      return aid.questions.length >= 5 && aid.questions.length <= 8 &&
+        distinct(aid.questions.map(q => q.question)) &&
+        aid.questions.every(q => q.options.length === 4 && nonempty(q.explanation));
+    case "flashcards":
+      return aid.cards.length >= 8 && aid.cards.length <= 12 &&
+        distinct(aid.cards.map(card => card.front));
+  }
+}
