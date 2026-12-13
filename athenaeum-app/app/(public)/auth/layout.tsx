@@ -2,6 +2,8 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import s from "./auth.module.css";
 
+export const metadata = { title: "Account access · Athenaeum" };
+
 export default function AccountLayout({ children }: { children: ReactNode }) {
   return (
     <main id="main" className={s.page}>
