@@ -122,6 +122,7 @@ function PlacementWorkspace() {
     try {
       const res = await campusRequest("/api/placement", user?.id, {
         method: "POST",
+        signal: AbortSignal.timeout(30000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "apply",
@@ -132,6 +133,10 @@ function PlacementWorkspace() {
         }),
       });
 
+      if (res.status === 401 || res.status === 403) {
+        setApplyFeedback({ message: "Sign in with a student account before applying.", error: true });
+        return;
+      }
       if (res.status === 409) {
         setApplyFeedback({ message: "This drive is no longer open.", error: true });
         setDrives(previous => previous.map(row => row.id === drive.id ? { ...row, status: "closed" } : row));
@@ -139,7 +144,10 @@ function PlacementWorkspace() {
       }
       if (!res.ok) throw Error();
       const receipt = await res.json();
-      if (receipt.isDemo !== isDemo || (!isDemo && receipt.application?.drive_id !== drive.id)) throw Error();
+      if (receipt.isDemo !== isDemo || (!isDemo && (
+          receipt.application?.drive_id !== drive.id || !receipt.application.id ||
+          typeof receipt.created !== "boolean" || !Number.isFinite(Date.parse(receipt.application.applied_at))
+        ))) throw Error();
       const application: PlacementApplication = isDemo ? {
         drive_id: drive.id,
         company_name: drive.company_name,
@@ -152,11 +160,13 @@ function PlacementWorkspace() {
       setApplyFeedback({
         message: isDemo
           ? `Demo application recorded for ${drive.company_name}.`
-          : `Application for ${drive.company_name} saved for campus review.`,
+          : receipt.created
+            ? `Application for ${application.company_name} saved for campus review.`
+            : `Your existing application for ${application.company_name} is in My applications.`,
       });
       setApplications(previous => [application, ...previous.filter(row => row.drive_id !== drive.id)]);
     } catch {
-      setApplyFeedback({ message: "Your application could not be submitted. Try again.", error: true });
+      setApplyFeedback({ message: "Submission could not be confirmed. Refresh My applications before retrying.", error: true });
     } finally {
       setApplyingDriveId(null);
     }
