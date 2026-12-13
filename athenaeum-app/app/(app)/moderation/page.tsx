@@ -3,7 +3,7 @@
 import s from './review.module.css';
 import React, { useState, useEffect } from 'react';
 import {
-  ShieldCheck, CheckCircle2, XCircle, Clock, AlertTriangle,
+  ShieldCheck, CheckCircle2, XCircle,
   ExternalLink, Loader2, RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -133,42 +133,18 @@ export default function ModerationPage() {
         </button>
       </header>
 
-      <div role="group" aria-label="Filter moderation queue" className="flex items-center p-1 rounded-2xl bg-[var(--panel)] border border-[var(--line)] w-fit max-w-full flex-wrap">
-        <button
-          aria-pressed={activeTab === 'pending'}
-          onClick={() => setActiveTab('pending')}
-          className={`min-h-11 px-3 py-2 text-sm font-medium rounded-xl motion-safe:transition-colors flex items-center gap-1.5 ${
-            activeTab === 'pending'
-              ? 'bg-[var(--action)] text-[var(--action-ink)] font-bold'
-              : 'text-[var(--muted)] hover:text-[var(--ink)]'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>Pending</span>
-        </button>
-        <button
-          aria-pressed={activeTab === 'review'}
-          onClick={() => setActiveTab('review')}
-          className={`min-h-11 px-3 py-2 text-sm font-medium rounded-xl motion-safe:transition-colors flex items-center gap-1.5 ${
-            activeTab === 'review'
-              ? 'bg-[var(--action)] text-[var(--action-ink)] font-bold'
-              : 'text-[var(--muted)] hover:text-[var(--ink)]'
-          }`}
-        >
-          <AlertTriangle className="w-3.5 h-3.5" />
-          <span>Needs review</span>
-        </button>
-        <button
-          aria-pressed={activeTab === 'all'}
-          onClick={() => setActiveTab('all')}
-          className={`min-h-11 px-3 py-2 text-sm font-medium rounded-xl motion-safe:transition-colors ${
-            activeTab === 'all'
-              ? 'bg-[var(--action)] text-[var(--action-ink)] font-bold'
-              : 'text-[var(--muted)] hover:text-[var(--ink)]'
-          }`}
-        >
-          All resources
-        </button>
+      <div className={s.filters} role="group" aria-label="Filter moderation queue">
+        {([['pending', 'Pending'], ['review', 'Needs review'], ['all', 'All resources']] as const).map(([key, label]) => (
+          <button key={key} aria-pressed={activeTab === key} disabled={!!actionLoading}
+            onClick={() => {
+              if (activeTab !== key) {
+                setActionError('');
+                setActiveTab(key);
+              }
+            }}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {actionError && <p role="alert">{actionError}</p>}

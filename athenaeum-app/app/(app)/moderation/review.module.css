@@ -71,3 +71,42 @@
   cursor: wait;
   opacity: .65;
 }
+
+.filters {
+  display: flex;
+  background: var(--panel);
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 14px;
+  padding: 4px;
+  border: 1px solid var(--line);
+}
+
+.filters button {
+  min-height: 44px;
+  font-size: clamp(13px, 2cqi, 14px);
+  padding: 5px clamp(7px, 2.5cqi, 18px);
+  border-radius: var(--control-radius);
+  line-height: 1.25;
+  font-weight: 650;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.filters button:hover {
+  color: var(--ink);
+}
+
+.filters [aria-pressed="true"] {
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+@container (max-width: 410px) {
+  .filters {
+    width: 100%;
+  }
+  .filters button {
+    flex: 1 1 0;
+  }
+}
