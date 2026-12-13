@@ -69,6 +69,22 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
     assert.deepEqual((await lookup()).map(hit => hit.resource_id), [id]);
     assert.equal((await resource(id)).approved_by, null);
   });
+
+  await t.test("a failed revision rolls back chunks and freshness, a valid one excludes its parent", async () => {
+    const parent = (await lookup())[0].resource_id;
+    const edition = await createUpload("processing", parent);
+    await assert.rejects(publish(edition, [passage], null, "invalid"), /check constraint/);
+    assert.equal(Number((await resource(parent)).freshness_score), 1);
+    assert.deepEqual(await query("select id from resource_chunks where resource_id=$1", [edition]), []);
+    assert.equal(await publish(edition, [passage]), true);
+    assert.equal(Number((await resource(parent)).freshness_score), 0.3);
+    assert.equal((await resource(edition)).duplicate_of, null);
+    const copy = await createUpload("processing");
+    assert.equal(await publish(copy, [passage]), true);
+    const flagged = await resource(copy);
+    assert.equal(flagged.duplicate_of, parent);
+    assert.equal(Number(flagged.freshness_score), 0.5);
+  });
   await db.exec("reset role; set role anon");
   await assert.rejects(query(search, [input, null, null]), /permission denied/);
 });
