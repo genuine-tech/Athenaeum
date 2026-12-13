@@ -40,7 +40,7 @@ const stages = new Map([
   ['rejected', ['Not selected', 'Explore other open drives']],
 ]);
 
-type Application = { drive_id: string; applied_at: string; status: string };
+type Application = { id: string; drive_id: string; applied_at: string; status: string };
 type Opening = { company_name: string; role: string };
 
 function applicationDetails(row: Application, drive: Opening) {
@@ -54,7 +54,7 @@ async function livePlacement(request: Request) {
   if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const [drives, applications] = await Promise.all([
     db.from('placement_drives').select('id,company_name,role,employment_type,ctc,location,deadline,min_cgpa,eligible_branches,status,job_description,eligibility_criteria').order('deadline'),
-    db.from('placement_applications').select('drive_id,applied_at,status').eq('student_id', user.id).order('applied_at', { ascending: false }),
+    db.from('placement_applications').select('id,drive_id,applied_at,status').eq('student_id', user.id).order('applied_at', { ascending: false }),
   ]);
   if (drives.error || applications.error) throw Error('Placement lookup failed');
   const byId = new Map(drives.data.map(drive => [drive.id, drive]));
@@ -79,22 +79,16 @@ async function applyToDrive(request: Request, id: unknown) {
     return NextResponse.json({ error: 'Choose a drive.' }, { status: 400 });
   }
 
-  const { data: drive, error } = await db.from('placement_drives')
-    .select('company_name,role,status,deadline').eq('id', id).maybeSingle();
-  if (error) throw error;
-  if (!drive || !['open', 'closing_soon'].includes(drive.status) || !(Date.parse(drive.deadline) > Date.now())) {
-    return NextResponse.json({ error: 'This drive is no longer open.' }, { status: 409 });
+  const { data, error } = await db.rpc('apply_for_placement', { applicant: user.id, opening: id });
+  if (error?.code === '42501') {
+    return NextResponse.json({ error: 'Student account required.' }, { status: 403 });
   }
-
-  // Recover the original receipt on a retry, including any recruiter updates.
-  const fields = 'drive_id,applied_at,status';
-  const result = await db.from('placement_applications').insert({ drive_id: id, student_id: user.id })
-    .select(fields).single();
-  const receipt = result.error?.code === '23505'
-    ? await db.from('placement_applications').select(fields).eq('drive_id', id).eq('student_id', user.id).single()
-    : result;
-  if (receipt.error || !receipt.data) throw Error('Unable to confirm application');
-  return NextResponse.json({ isDemo: false, application: applicationDetails(receipt.data, drive) });
+  if (error) throw Error('Could not verify the application receipt');
+  if (!data) return NextResponse.json({ error: 'This drive is no longer open.' }, { status: 409 });
+  const { created, company_name, role, ...receipt } = data;
+  return NextResponse.json({
+    isDemo: false, created, application: applicationDetails(receipt, { company_name, role }),
+  }, { status: created ? 201 : 200, headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function GET(request: Request) {
@@ -226,12 +220,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
     const { action, company_name, role } = body;
 
     // Action 1: Apply to drive
     if (action === 'apply') {
-      if (request.headers.has('authorization')) return await applyToDrive(request, body.drive_id);
+      if (request.headers.has('authorization')) {
+        if (body.demo === true) return NextResponse.json({ error: 'Reload your placement portal.' }, { status: 400 });
+        return await applyToDrive(request, body.drive_id);
+      }
       if (body.demo !== true) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
       return NextResponse.json({
         isDemo: true,
