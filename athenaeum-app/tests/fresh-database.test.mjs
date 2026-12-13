@@ -47,6 +47,28 @@ test("a fresh database supports the demo subjects and filtered pgvector retrieva
   assert.equal(hits[0].similarity, 1);
   assert.equal((await query(search, [input, null, null])).length, 2);
   assert.equal((await query(search, [input, subjects[1].id, null])).length, 0);
+
+  const createUpload = async (status, prior = null) => (await query(
+    `insert into resources(title,file_url,status,subject_id,supersedes_resource_id)
+     values ('Upload','https://example.test',$1,$2,$3) returning id`,
+    [status, subjects[1].id, prior]))[0].id;
+  const publish = async (id, passages, reviewer = null, type = "notes") => (await query(
+    "select publish_vault_resource($1,$2,$3,$4) as published",
+    [id, JSON.stringify({ resource_type: type, ai_tags: ["exam"], is_academic_content: true }),
+      JSON.stringify(passages), reviewer]))[0].published;
+  const resource = async id => (await query("select * from resources where id = $1", [id]))[0];
+  const passage = { content: "Indexed text", embedding: [0, 1, ...Array(766).fill(0)] };
+  const lookup = () => query(search, [JSON.stringify(passage.embedding), subjects[1].id, "notes"]);
+  await t.test("only a fully indexed upload becomes searchable and repeated jobs do nothing", async () => {
+    const id = await createUpload("processing");
+    await assert.rejects(publish(id, []), /Missing search passages/);
+    await assert.rejects(publish(id, [{ ...passage, embedding: Array(768).fill(0) }]), /Invalid search passage/);
+    assert.equal((await resource(id)).status, "processing");
+    assert.equal(await publish(id, [passage]), true);
+    assert.equal(await publish(id, [passage]), false);
+    assert.deepEqual((await lookup()).map(hit => hit.resource_id), [id]);
+    assert.equal((await resource(id)).approved_by, null);
+  });
   await db.exec("reset role; set role anon");
   await assert.rejects(query(search, [input, null, null]), /permission denied/);
 });
