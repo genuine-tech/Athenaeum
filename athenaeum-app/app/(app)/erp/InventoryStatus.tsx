@@ -3,6 +3,7 @@ import { CircleCheck, Clock3, RefreshCw, TriangleAlert } from "lucide-react";
 import { campusRequest } from "@/lib/campus-request";
 import { ageLabel, type InventoryFreshness } from "@/lib/inventory-freshness";
 import { statusSummary, type InventoryStatus } from "@/lib/inventory-status";
+import CatalogueComparison from "./CatalogueComparison";
 import s from "./status.module.css";
 
 const localTime = new Intl.DateTimeFormat("en-IN", {
@@ -77,6 +78,7 @@ export default function InventoryJobStatus({ account }: { account: string }) {
         aria-disabled={pending} onClick={() => { if (!pending) setAttempt(value => value + 1); }}>
         <RefreshCw size={16} aria-hidden="true" />
       </button>
+      <CatalogueComparison account={account} />
     </section>
   );
 }
