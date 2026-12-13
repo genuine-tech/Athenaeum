@@ -60,6 +60,11 @@ export function DriveCatalog({
   onApply,
   onPrepare,
 }: DriveCatalogProps) {
+  const [review, setReview] = useState<PlacementDrive | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (review) dialog.current?.showModal();
+  }, [review]);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("all");
   const [openOnly, setOpenOnly] = useState(false);
@@ -288,7 +293,7 @@ export function DriveCatalog({
                           type="button"
                           className={styles.primary}
                           disabled={applyingDriveId !== null}
-                          onClick={() => onApply(drive)}
+                          onClick={() => setReview(drive)}
                         >
                           {applyingDriveId === drive.id
                             ? "Applying…"
@@ -324,6 +329,29 @@ export function DriveCatalog({
             </button>
           )}
         </div>
+      )}
+      {review && (
+        <dialog ref={dialog} className={styles.review} aria-labelledby="review-title"
+          onClose={() => setReview(null)}>
+          <p className={styles.reviewLabel}>{isDemo ? "Practice application" : "Review application"}</p>
+          <h2 id="review-title">{review.role}</h2>
+          <p>{review.company_name} · {review.location}</p>
+          <dl>
+            <div><dt>Deadline</dt><dd>{deadlineFormat.format(new Date(review.deadline))}</dd></div>
+            <div><dt>Minimum CGPA</dt><dd>{review.min_cgpa ?? "Not listed"}</dd></div>
+            <div><dt>Branches</dt><dd>{review.eligible_branches.join(", ") || "Check with the placement office"}</dd></div>
+          </dl>
+          {review.eligibility_criteria && <p>{review.eligibility_criteria}</p>}
+          <p>{isDemo ? "This sample stays in this session." :
+            "Your application will be saved for campus review. The placement office confirms eligibility."}</p>
+          <div className={styles.reviewActions}>
+            <button type="button" className={styles.secondary} onClick={() => dialog.current?.close()}>Cancel</button>
+            <button type="button" className={styles.primary} disabled={!isDriveOpen(review, now)}
+              onClick={() => { dialog.current?.close(); onApply(review); }}>
+              {!isDriveOpen(review, now) ? "Drive closed" : isDemo ? "Try application" : "Submit application"}
+            </button>
+          </div>
+        </dialog>
       )}
     </section>
   );

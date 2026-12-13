@@ -543,3 +543,28 @@
     gap: 7px;
   }
 }
+
+.review {
+  width: min(92vw, 460px);
+  max-height: 88dvh;
+  margin: auto;
+  padding: clamp(20px, 5vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  box-shadow: 0 22px 75px #0004;
+}
+.review::backdrop { background: rgb(5 9 16 / 72%); backdrop-filter: blur(8px); }
+.review h2 { font: 400 34px/1.12 var(--display-font); letter-spacing: -.035em; margin: 8px 0; }
+.review p, .review dl { font-size: 14px; line-height: 1.55; }
+.review .reviewLabel { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .09em; }
+.review dl { margin: 18px 0; padding-block: 12px; border-block: 1px solid var(--line); }
+.review dl div { display: flex; gap: 18px; justify-content: space-between; padding-block: 5px; }
+.review dt { flex: none; color: var(--muted); }
+.review dd { text-align: right; }
+.review p + p { margin-top: 10px; }
+.reviewActions { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-top: 22px; gap: 10px; }
+.reviewActions button { flex: auto; min-height: 45px; }
+.reviewActions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
