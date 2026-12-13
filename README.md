@@ -489,6 +489,16 @@ Run the SQL migration scripts located in `supabase/migrations/` inside your Supa
 7. `supabase/migrations/0007_library_inventory.sql` (Library inventory)
 8. `supabase/migrations/0008_vault_publication.sql` (Atomic upload and approval indexing)
 9. `supabase/migrations/0009_academic_records.sql` (Staff edits, revision checks and timetable conflicts)
+10. `supabase/migrations/0010_placement_receipts.sql` (Placement application receipts and safe retries)
+
+Apply 0010 before deploying the placement API. A student can review a drive before applying. If submission times out, check **My applications** first. Retrying the same drive returns the saved application without resetting its status. The receipt identifies a campus application. Eligibility review and external recruiter submissions remain separate.
+
+#### Student services verification
+
+Run these checks from `athenaeum-app` with a production build listening at `http://127.0.0.1:3002`.
+
+- `python -B scripts/verify_services.py` uses simulated browser responses for application review, receipt persistence and PDF downloads. It requires the Chromium setup above.
+- `node --env-file=.env.local scripts/verify-student-services.mjs --live` writes to the configured Supabase project. Use an authorized test project matching the running server. Install Python ReportLab and complete the [private document setup](athenaeum-app/docs/campus-documents.md) first. The check creates two confirmed temporary accounts, uploads two marked PDFs, tests expiry and access, and tries a nonexistent drive. Confirm the cleanup count at exit. An interrupted process can leave temporary records behind.
 
 Apply 0009 before opening the faculty register. Faculty and administrators can manage results, weekly classes and campus notices in the corresponding campus sections. In **Attendance → Faculty roll call**, use **Correct attendance** to change an existing mark by course and date. Use the original roll call form for new classes.
 
