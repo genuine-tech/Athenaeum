@@ -14,6 +14,7 @@ import styles from "./applications.module.css";
 import placement from "./placement.module.css";
 
 export interface PlacementApplication {
+  id?: string;
   drive_id: string;
   company_name: string;
   role: string;
@@ -31,6 +32,7 @@ interface ApplicationTrackerProps {
 
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
+  timeStyle: "short",
   timeZone: "Asia/Kolkata",
 });
 
@@ -55,6 +57,7 @@ export function ApplicationTracker({
     }))
     .filter(({ application, statusLabel }) => {
       const searchable = [
+        application.id,
         application.company_name,
         application.role,
         statusLabel,
@@ -96,7 +99,7 @@ export function ApplicationTracker({
               ref={searchInput}
               type="search"
               aria-label="Search applications by company, role or status"
-              placeholder="Company, role or status"
+              placeholder="Company, role, status or receipt"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -169,6 +172,7 @@ export function ApplicationTracker({
                           )}
                         </span>
                       </div>
+                      {application.id && <p className={styles.reference}>Receipt <code>{application.id}</code></p>}
                     </div>
 
                     <div className={styles.nextStep}>

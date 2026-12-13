@@ -194,3 +194,11 @@
     grid-template-areas: "identity step prep";
   }
 }
+
+.reference {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.reference code { user-select: all; font-size: 11px; color: var(--ink); }
