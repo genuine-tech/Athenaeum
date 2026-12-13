@@ -470,17 +470,25 @@ Run the SQL migration scripts located in `supabase/migrations/` inside your Supa
 1. `supabase/migrations/0001_init.sql` (Core schemas, pgvector extension, RLS, functions)
 2. `supabase/migrations/0002_erp_features.sql` (Attendance, Placements, Timetable, Grades, Notices)
 3. `supabase/migrations/0003_data_api_grants.sql` (Explicit Data API permissions for server and browser queries)
-4. `supabase/migrations/0005_faculty_access.sql` (Administrator-assigned roles and student signup defaults)
+4. `supabase/migrations/0004_vault_semantic_search.sql` (Filtered vector ranking for the Vault)
+5. `supabase/migrations/0005_faculty_access.sql` (Administrator-assigned roles and student signup defaults)
+6. `supabase/migrations/0006_library_circulation.sql` (Library circulation)
+7. `supabase/migrations/0007_library_inventory.sql` (Library inventory)
 
 ### 5. Optional Academic Demo Data
 
-A fresh project already contains five default subjects. Analytics can load immediately and will show zero resources until files are uploaded.
-
-The demo script uses PDF and presentation URLs from the original Supabase project's storage. Restore those objects or update the URLs before running it against a new project.
+The migrations create five subjects. To add six labeled PDF resources per subject, run the commands below from `athenaeum-app`. Check that `.env.local` targets your intended demo project. The importer needs `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Publishing new embeddings also requires `GEMINI_API_KEY`. Keep both secret keys on the server.
 
 ```bash
-node --env-file=.env.local scripts/seed_academic_data.js
+python -m pip install reportlab==5.1.2
+npm run demo:academic
+npm run demo:academic -- --apply
+npm run demo:academic -- --verify
 ```
+
+The first npm command previews changes. Only `--apply` publishes files and records. It can incur Gemini usage. Stable IDs allow interrupted imports to resume. Investigate conflicts before retrying, as manual changes to demo records may prevent verification.
+
+After starting the app, run `node scripts/demo/verify-vault.mjs http://localhost:3000` against the demo project. This checks the public catalogue, Analytics counts and three semantic searches. It expects the demo lessons to rank first, so additional uploads can change the results. See the [release checklist](PROJECT_STATUS.md) for verification scope.
 
 ### 6. Launch the Local Development Server
 ```bash
