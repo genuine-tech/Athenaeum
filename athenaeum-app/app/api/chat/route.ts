@@ -1,3 +1,4 @@
+import { keywordMatches } from "../search/semantic/keyword-matches";
 import type { Evidence, Passage } from "@/lib/ai/tutor-evidence";
 import { uploadSubjectId } from "@/lib/upload-subject";
 import { NextRequest, NextResponse } from "next/server";
@@ -23,11 +24,11 @@ export async function POST(request: NextRequest) {
       );
     }
     if (message.length > 4000) {
-      return NextResponse.json({ error: "Keep questions under 4,001 characters." }, { status: 400 });
+      return NextResponse.json({ error: "Questions can contain up to 4,000 characters." }, { status: 400 });
     }
-    const effectiveSubjectId = subject_id && subject_id !== "all" ? subject_id : null;
+    const effectiveSubjectId = subject_id === "all" || subject_id === "" ? null : subject_id ?? null;
     for (const id of [session_id, effectiveSubjectId]) {
-      if (id != null && (typeof id !== "string" || !uploadSubjectId(id))) {
+      if (id != null && (typeof id !== "string" || !uploadSubjectId(id) || id.trim() !== id)) {
         return NextResponse.json({ error: "Invalid session or subject." }, { status: 400 });
       }
     }
@@ -89,6 +90,7 @@ export async function POST(request: NextRequest) {
         }));
     }
 
+    let mode: "grounded" | "no_evidence" | "related" | "unavailable" = "grounded";
     let answer: string;
     let evidence: Evidence[] = [];
     const contextChunks: Passage[] = [];
@@ -142,37 +144,32 @@ export async function POST(request: NextRequest) {
       evidence = result.evidence;
       answer = result.answer;
       citedResourceIds = result.citedResourceIds;
-    } catch (aiError) {
-      console.error("RAG pipeline failed:", aiError);
-
-      // Fallback: keyword search + honest notice (§22)
-      let query = supabase
-        .from("resources")
-        .select("id, title, ai_summary")
-        .eq("status", "ready");
-
-      if (effectiveSubjectId) {
-        query = query.eq("subject_id", effectiveSubjectId);
+      if (!evidence.length) mode = "no_evidence";
+    } catch {
+      if (request.signal.aborted) return new NextResponse(null, { status: 499 });
+      console.warn("Tutor could not produce a verified answer.");
+      const titles = new Map<string, string>();
+      for (const chunk of contextChunks) titles.set(chunk.resourceId, chunk.resourceTitle);
+      if (!titles.size && message.trim().length <= 160) {
+        const matches = await keywordMatches(supabase, {
+          query: message.trim(), subject_id: effectiveSubjectId, resource_type: null,
+        }, request.signal).catch(() => []);
+        for (const row of matches) titles.set(row.id, row.title);
       }
 
-      const { data: keywordResults } = await query
-        .or(`title.ilike.%${message}%,ai_summary.ilike.%${message}%`)
-        .limit(5);
-
-      if (keywordResults && keywordResults.length > 0) {
-        answer = `⚠️ AI grounding is temporarily unavailable — showing keyword matches:\n\n${keywordResults
-          .map(
-            (r) =>
-              `• **${r.title}**: ${r.ai_summary || "No summary available"}`,
-          )
-          .join("\n")}`;
-        citedResourceIds = keywordResults.map((r) => r.id);
-      } else {
-        answer =
-          "I couldn't find any relevant resources for this question. The AI grounding service is temporarily unavailable. Please try again later.";
+      // Label retrieval separately so a provider outage never looks like a verified answer.
+      const links = [...titles].slice(0, 3);
+      mode = links.length ? "related" : "unavailable";
+      answer = "I couldn't verify an answer right now. Please try again later.";
+      if (links.length) {
+        answer += "\n\nRelated materials to check directly\n\n" + links.map(([id, title]) =>
+          "- " + title.replace(/[[\]<>*_~`\\]/g, " ").replace(/\s+/g, " ").trim()
+          + " [Source: " + id + "]").join("\n");
+        citedResourceIds = links.map(([id]) => id);
       }
     }
 
+    if (request.signal.aborted) return new NextResponse(null, { status: 499 });
     // Guests keep their transcript in the browser. Never attach it to an account.
     if (userId) {
       if (!sessionId) {
@@ -213,6 +210,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       session_id: sessionId,
+      mode,
       evidence,
       answer,
       cited_resource_ids: citedResourceIds,
