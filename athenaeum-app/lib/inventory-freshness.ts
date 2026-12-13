@@ -21,3 +21,11 @@ export function inventoryFreshness(finished: string, interval: unknown, now: num
     overdue: intervalMinutes !== null && elapsed > (intervalMinutes + graceMinutes) * minute,
   };
 }
+
+export function ageLabel(minutes: number) {
+  if (minutes === 0) return "Just now";
+  if (minutes < 60) return minutes + " min ago";
+  if (minutes < 1440) return Math.floor(minutes / 60) + " hr ago";
+  const days = Math.floor(minutes / 1440);
+  return days + (days === 1 ? " day ago" : " days ago");
+}
