@@ -23,7 +23,7 @@ test("extra print titles are valid, missing and changed digital editions need re
   assert.deepEqual(compareCatalog([book, print], [edition]), {
     state: "verified", titles: 2, expected: 1, missing: 0, changed: 0, stock: 4, available: 2,
   });
-  const drift = compareCatalog([{ ...book, title: "Different" }], [edition, { read_url: "absent" }]);
+  const drift = compareCatalog([{ ...book, title: "Different" }], [edition, { ...edition, read_url: "absent" }]);
   assert.equal(drift.missing, 1);
   assert.equal(drift.changed, 1);
   assert.equal(drift.state, "drift");

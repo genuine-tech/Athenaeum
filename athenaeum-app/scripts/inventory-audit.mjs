@@ -1,22 +1,17 @@
+import { compareEditions } from "../lib/catalogue-comparison.mjs";
 import { readFile } from "node:fs/promises";
 
 export function compareCatalog(catalog, expected) {
-  if (!Array.isArray(catalog) || !Array.isArray(expected) || !expected.length)
-    throw new Error("invalid_catalog");
-  const links = new Map();
-  let copies = 0, available = 0, missing = 0, changed = 0;
+  const rows = compareEditions(catalog, expected);
+  const missing = rows.filter(row => row.status === "missing").length;
+  const changed = rows.filter(row => row.status === "changed").length;
+  let copies = 0, available = 0;
   for (const book of catalog) {
     if (!Number.isSafeInteger(book.total) || !Number.isSafeInteger(book.available) ||
-        book.available < 0 || book.available > book.total || (book.read_url && links.has(book.read_url)))
+        book.available < 0 || book.available > book.total)
       throw new Error("invalid_catalog");
-    if (book.read_url) links.set(book.read_url, book);
     copies += book.total;
     available += book.available;
-  }
-  for (const edition of expected) {
-    const book = links.get(edition.read_url);
-    if (!book) missing++;
-    else if (["title", "authors", "category", "course_code"].some(key => book[key] !== edition[key])) changed++;
   }
   return { state: missing || changed ? "drift" : "verified", titles: catalog.length,
     expected: expected.length, missing, changed, stock: copies, available };
