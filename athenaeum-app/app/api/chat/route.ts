@@ -1,3 +1,5 @@
+import type { Evidence, Passage } from "@/lib/ai/tutor-evidence";
+import { uploadSubjectId } from "@/lib/upload-subject";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { embedText, generateAnswer } from "@/lib/ai/gemini";
@@ -13,15 +15,22 @@ export async function POST(request: NextRequest) {
       subject_id,
       message,
       history: guestHistory,
-    } = await request.json();
+    } = (await request.json().catch(() => null)) ?? {};
     if (typeof message !== "string" || !message.trim()) {
       return NextResponse.json(
         { error: "Message is required" },
         { status: 400 },
       );
     }
-    const effectiveSubjectId =
-      subject_id && subject_id !== "all" ? subject_id : null;
+    if (message.length > 4000) {
+      return NextResponse.json({ error: "Keep questions under 4,001 characters." }, { status: 400 });
+    }
+    const effectiveSubjectId = subject_id && subject_id !== "all" ? subject_id : null;
+    for (const id of [session_id, effectiveSubjectId]) {
+      if (id != null && (typeof id !== "string" || !uploadSubjectId(id))) {
+        return NextResponse.json({ error: "Invalid session or subject." }, { status: 400 });
+      }
+    }
     const authorization = request.headers.get("authorization");
     let userId: string | null = null;
     if (authorization) {
@@ -81,18 +90,20 @@ export async function POST(request: NextRequest) {
     }
 
     let answer: string;
+    let evidence: Evidence[] = [];
+    const contextChunks: Passage[] = [];
     let citedResourceIds: string[] = [];
 
     try {
       // Step 1: Embed the question
-      const queryEmbedding = await embedText(message);
+      const queryEmbedding = await embedText(message, request.signal);
 
       // Step 2: Retrieve top-k chunks (subject-scoped)
       const { data: chunks, error: searchError } = await supabase.rpc(
         "match_resource_chunks",
         {
           query_embedding: queryEmbedding,
-          match_threshold: 0.3,
+          match_threshold: 0.45,
           match_count: 8,
           filter_subject_id: effectiveSubjectId,
         },
@@ -106,29 +117,29 @@ export async function POST(request: NextRequest) {
           (chunks || []).map((c: { resource_id: string }) => c.resource_id),
         ),
       ];
-      const { data: resources } = await supabase
-        .from("resources")
-        .select("id, title")
-        .in("id", resourceIds.length > 0 ? resourceIds : ["none"]);
-
-      const resourceMap = new Map(
-        (resources || []).map((r) => [r.id, r.title]),
-      );
-
-      const contextChunks = (chunks || []).map(
-        (c: { content: string; resource_id: string }) => ({
-          content: c.content,
-          resourceId: c.resource_id,
-          resourceTitle: resourceMap.get(c.resource_id) || "Unknown Resource",
-        }),
-      );
+      if (resourceIds.length) {
+        let lookup = supabase.from("resources").select("id,title")
+          .in("id", resourceIds).eq("status", "ready");
+        if (effectiveSubjectId) lookup = lookup.eq("subject_id", effectiveSubjectId);
+        const { data: resources, error } = await lookup.abortSignal(request.signal);
+        if (error) throw error;
+        const titles = new Map(resources?.map(r => [r.id, r.title]));
+        for (const chunk of chunks ?? []) {
+          const title = titles.get(chunk.resource_id);
+          if (typeof title === "string" && chunk.content?.trim()) {
+            contextChunks.push({ resourceTitle: title, resourceId: chunk.resource_id, content: chunk.content });
+          }
+        }
+      }
 
       // Step 3: Generate grounded answer
       const result = await generateAnswer(
         message,
         contextChunks,
         conversationHistory,
+        request.signal,
       );
+      evidence = result.evidence;
       answer = result.answer;
       citedResourceIds = result.citedResourceIds;
     } catch (aiError) {
@@ -202,6 +213,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       session_id: sessionId,
+      evidence,
       answer,
       cited_resource_ids: citedResourceIds,
     });
