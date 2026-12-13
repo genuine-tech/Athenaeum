@@ -1,0 +1,73 @@
+.page {
+  color: var(--ink);
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-bottom: 60px;
+  container-type: inline-size;
+  --wash: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  --positive: #8bd7af;
+}
+
+:global([data-theme="light"]) .page {
+  --positive: #216448;
+}
+
+.page > * + * {
+  margin-top: 20px;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-block: 10px 21px;
+  border-bottom: 1px solid var(--line);
+}
+
+.page .heading h1 {
+  font-size: clamp(37px, 6cqi, 68px);
+  line-height: 1.02;
+  letter-spacing: -.055em;
+}
+
+.heading em {
+  color: var(--accent);
+}
+
+.heading p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 12px;
+}
+
+.page .control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 14px;
+  gap: 7px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.page .control:hover {
+  border-color: var(--accent);
+}
+
+.control svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.page button:disabled {
+  cursor: wait;
+  opacity: .65;
+}

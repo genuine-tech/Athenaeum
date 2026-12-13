@@ -1,5 +1,6 @@
 'use client';
 
+import s from './review.module.css';
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck, CheckCircle2, XCircle, Clock, AlertTriangle,
@@ -121,42 +122,17 @@ export default function ModerationPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-20">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div 
-            className="w-11 h-11 rounded-2xl flex items-center justify-center text-white flex-shrink-0"
-            style={{
-              background: 'linear-gradient(135deg, #EA580C 0%, #D97706 100%)',
-              boxShadow: '0 4px 16px rgba(234, 88, 12, 0.4)',
-            }}
-          >
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
-              Faculty moderation
-            </h1>
-            <p className="text-sm text-[var(--muted)]">
-              Review submissions for the Resource Vault.
-            </p>
-          </div>
+    <div className={s.page}>
+      <header className={s.heading}>
+        <div>
+          <h1>Faculty <em>moderation</em></h1>
+          <p>Review submissions for the Resource Vault.</p>
         </div>
+        <button className={s.control} disabled={loading || !!actionLoading} onClick={() => refresh(n => n + 1)}>
+          <RefreshCw aria-hidden /> Refresh
+        </button>
+      </header>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => refresh(n => n + 1)}
-            className="btn-glass-secondary px-3 py-2 text-xs flex items-center gap-1.5"
-            title="Refresh queue"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Tabs */}
       <div role="group" aria-label="Filter moderation queue" className="flex items-center p-1 rounded-2xl bg-[var(--panel)] border border-[var(--line)] w-fit max-w-full flex-wrap">
         <button
           aria-pressed={activeTab === 'pending'}
