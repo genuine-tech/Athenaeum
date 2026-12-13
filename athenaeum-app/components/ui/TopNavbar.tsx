@@ -27,12 +27,12 @@ import s from "./navigation.module.css";
 export const campus = [
   { href: "/attendance", name: "Attendance", icon: CalendarDays },
   { href: "/placement", name: "Placements", icon: Briefcase },
-  { href: "/erp", name: "ERP Hub", icon: LayoutGrid },
+  { href: "/erp", name: "Campus Hub", icon: LayoutGrid },
   { href: "/profile", name: "My profile", icon: User },
 ];
 const primary = [
   { href: "/browse", name: "Resource Vault", icon: Library },
-  { href: "/chat", name: "AI Copilot", icon: Sparkles },
+  { href: "/chat", name: "Academic Copilot", icon: Sparkles },
   { href: "/upload", name: "Upload", icon: Upload },
 ];
 
@@ -48,6 +48,7 @@ function Navigation({ path }: { path: string }) {
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const inCampus = campus.some(item => item.href === path);
   const faculty = hasStaffAccess(user);
   useEffect(() => {
     if (!open) return;
@@ -82,14 +83,14 @@ function Navigation({ path }: { path: string }) {
         <nav aria-label="Main">
           {primary.map((item) => (
             <Link
-              aria-current={path === item.href ? "page" : undefined}
+              aria-current={path === item.href ? "page" : path.startsWith("/resources/") && item.href === "/browse" ? "location" : undefined}
               key={item.href}
               href={item.href}
             >
               {item.name}
             </Link>
           ))}
-          <Link href="/#campus">Campus</Link>
+          <Link href="/erp" aria-current={path === "/erp" ? "page" : inCampus ? "location" : undefined}>Campus</Link>
         </nav>
         <button
           aria-label={isDark ? "Use light theme" : "Use dark theme"}
