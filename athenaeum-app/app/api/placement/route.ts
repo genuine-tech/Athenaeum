@@ -94,6 +94,12 @@ async function applyToDrive(request: Request, id: unknown) {
 export async function GET(request: Request) {
   try {
     if (request.headers.has('authorization')) return await livePlacement(request);
+    // Anchor the sample schedule to the start of the current campus day.
+    const ist = 330 * 60_000;
+    const day = 86_400_000;
+    const midnight = Math.floor((Date.now() + ist) / day) * day - ist;
+    const relativeDay = (offset: number, hour = 23) =>
+      new Date(midnight + offset * day + hour * 3_600_000).toISOString();
     const sampleDrives = [
       {
         id: 'drive-1',
@@ -103,7 +109,7 @@ export async function GET(request: Request) {
         employment_type: 'full_time',
         ctc: '38.5 - 44.0 LPA',
         location: 'Bengaluru / Hyderabad',
-        deadline: '2026-09-18T23:59:59Z',
+        deadline: relativeDay(6),
         min_cgpa: 8.0,
         eligible_branches: ['Computer Engineering', 'Information Technology', 'AI & Data Science'],
         status: 'open',
@@ -119,7 +125,7 @@ export async function GET(request: Request) {
         employment_type: 'full_time',
         ctc: '28.0 - 32.0 LPA',
         location: 'Hyderabad / Noida',
-        deadline: '2026-09-22T23:59:59Z',
+        deadline: relativeDay(10),
         min_cgpa: 7.5,
         eligible_branches: ['Computer Engineering', 'Information Technology', 'Electronics'],
         status: 'open',
@@ -135,7 +141,7 @@ export async function GET(request: Request) {
         employment_type: 'internship',
         ctc: '₹95,000 / month (Internship + PPO)',
         location: 'Pune / Remote',
-        deadline: '2026-09-14T23:59:59Z',
+        deadline: relativeDay(1),
         min_cgpa: 8.2,
         eligible_branches: ['Computer Engineering', 'Electronics', 'Mathematics & Computing'],
         status: 'closing_soon',
@@ -151,7 +157,7 @@ export async function GET(request: Request) {
         employment_type: 'full_time',
         ctc: '22.0 - 25.0 LPA',
         location: 'Bengaluru',
-        deadline: '2026-09-28T23:59:59Z',
+        deadline: relativeDay(16),
         min_cgpa: 7.0,
         eligible_branches: ['Computer Engineering', 'Information Technology'],
         status: 'open',
@@ -167,7 +173,7 @@ export async function GET(request: Request) {
         employment_type: 'full_time',
         ctc: '36.0 - 40.0 LPA',
         location: 'Bengaluru / Remote',
-        deadline: '2026-10-02T23:59:59Z',
+        deadline: relativeDay(20),
         min_cgpa: 7.8,
         eligible_branches: ['Computer Engineering', 'Information Technology'],
         status: 'open',
@@ -182,7 +188,7 @@ export async function GET(request: Request) {
         drive_id: 'drive-1',
         company_name: 'Google',
         role: 'Software Development Engineer (SWE-1)',
-        applied_at: '2026-09-02T14:30:00Z',
+        applied_at: relativeDay(-5, 14),
         status: 'shortlisted_oa',
         status_label: 'Online Assessment Cleared',
         next_step: 'Technical Round 1 scheduled for Sept 12',
@@ -191,7 +197,7 @@ export async function GET(request: Request) {
         drive_id: 'drive-3',
         company_name: 'NVIDIA',
         role: 'GPU Systems & AI Accelerators Intern',
-        applied_at: '2026-08-29T10:15:00Z',
+        applied_at: relativeDay(-9, 10),
         status: 'interview_round_1',
         status_label: 'Interview Round 1 in Progress',
         next_step: 'Awaiting interviewer feedback',
