@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useState, type FormEvent } from "react";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -10,32 +9,16 @@ import s from "./auth.module.css";
 
 export default function AuthPage() {
   return (
-    <main id="main" className={s.page}>
-      <aside className={s.art} aria-hidden="true">
-        <Image
-          src="/athenaeum.webp"
-          loading="eager"
-          width={1254}
-          height={1254}
-          alt=""
-          unoptimized
-        />
-        <p>The campus library</p>
-        <h2>
-          Knowledge, <em>shared.</em>
-        </h2>
-      </aside>
-      <Suspense
-        fallback={
-          <section className={s.account}>
-            <h1>Sign in</h1>
-            <p role="status">Opening sign-in…</p>
-          </section>
-        }
-      >
-        <AuthForm />
-      </Suspense>
-    </main>
+    <Suspense
+      fallback={
+        <section className={s.account}>
+          <h1>Sign in</h1>
+          <p role="status">Opening sign-in…</p>
+        </section>
+      }
+    >
+      <AuthForm />
+    </Suspense>
   );
 }
 
