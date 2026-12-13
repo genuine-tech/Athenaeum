@@ -156,11 +156,25 @@ export default function KnowledgeGalaxy() {
   const panel = useRef<HTMLElement>(null);
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) =>
-      show(entry.isIntersecting),
-    );
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const pauseIfReduced = () => {
+      if (motion.matches) play(false);
+    };
+    let inView = true;
+    const updateVisibility = () => show(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      updateVisibility();
+    });
+    motion.addEventListener("change", pauseIfReduced);
+    document.addEventListener("visibilitychange", updateVisibility);
+    updateVisibility();
     if (panel.current) observer.observe(panel.current);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", pauseIfReduced);
+      document.removeEventListener("visibilitychange", updateVisibility);
+    };
   }, []);
   const subject = topics[selected].name;
   const moving = playing && visible;
