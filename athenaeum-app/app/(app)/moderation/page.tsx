@@ -1,7 +1,7 @@
 'use client';
 
 import s from './review.module.css';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck, CheckCircle2,
   ExternalLink, Loader2, RefreshCw,
@@ -26,6 +26,12 @@ interface ModerationResource {
 export default function ModerationPage() {
   const [activeTab, setActiveTab] = useState<'pending' | 'review' | 'all'>('pending');
   const [attempt, refresh] = useState(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [review, setReview] = useState<{
+    resource: ModerationResource;
+    decision: 'approve' | 'reject';
+    queue: string;
+  } | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const { user, loading: authLoading } = useAuth();
@@ -72,7 +78,12 @@ export default function ModerationPage() {
     return () => controller.abort();
   }, [activeTab, authLoading, canReview, key, supabase]);
 
-  const handleDecision = async (id: string, decision: 'approve' | 'reject' | 'archive') => {
+  useEffect(() => {
+    if (review?.queue === key) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [review, key]);
+
+  const handleDecision = async (id: string, decision: 'approve' | 'reject') => {
     if (!user || !canReview || actionLoading) return;
     setActionError('');
     setActionLoading(id);
@@ -206,9 +217,9 @@ export default function ModerationPage() {
                   </Link>
                   {(res.status === 'pending_approval' || res.status === 'needs_review') && <>
                     <button disabled={!!actionLoading} className={s.control} data-decision="reject"
-                      onClick={() => handleDecision(res.id, 'reject')}>Reject</button>
+                      onClick={() => setReview({ resource: res, decision: 'reject', queue: key })}>Reject</button>
                     <button disabled={!!actionLoading} className={s.control} data-decision="approve"
-                      onClick={() => handleDecision(res.id, 'approve')}>Approve</button>
+                      onClick={() => setReview({ resource: res, decision: 'approve', queue: key })}>Approve</button>
                   </>}
                 </div>
               </li>
@@ -216,6 +227,28 @@ export default function ModerationPage() {
           </ul>
         )}
       </div>
+      <dialog className={s.confirm} ref={dialog} aria-labelledby="decision-title"
+        aria-describedby="decision-detail" onClose={() => setReview(null)}>
+        {review?.queue === key && <>
+          <h2 id="decision-title">{review.decision === 'approve' ? 'Approve' : 'Reject'} this resource?</h2>
+          <p id="decision-detail">
+            <strong>{review.resource.title}</strong>
+            {review.decision === 'approve'
+              ? 'Approval starts processing for publication in the Resource Vault.'
+              : 'Rejection flags this resource and removes it from the review queue.'}
+          </p>
+          <div className={s.actions}>
+            <button className={s.control} onClick={() => dialog.current?.close()}>Cancel</button>
+            <button className={s.control} data-decision={review.decision} disabled={!!actionLoading}
+              onClick={() => {
+                dialog.current?.close();
+                void handleDecision(review.resource.id, review.decision);
+              }}>
+              {review.decision === 'approve' ? 'Confirm approval' : 'Confirm rejection'}
+            </button>
+          </div>
+        </>}
+      </dialog>
     </div>
   );
 }

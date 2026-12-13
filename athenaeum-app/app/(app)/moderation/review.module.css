@@ -256,3 +256,41 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+.confirm {
+  margin: auto;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(18px, 4vw, 28px);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+
+.confirm::backdrop {
+  background: rgb(5 10 17 / 65%);
+}
+
+.confirm h2 {
+  font: 400 28px/1.15 var(--display-font);
+  letter-spacing: -.03em;
+}
+
+.confirm p {
+  margin: 18px 0 24px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.confirm strong {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.confirm .actions {
+  justify-content: flex-end;
+}
