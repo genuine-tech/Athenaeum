@@ -1,0 +1,46 @@
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.rows li { padding: 12px 0; border-top: 1px solid var(--line); }
+.rows li:last-child { padding-bottom: 0; }
+.line, .result { display: flex; align-items: center; gap: 7px; }
+.line { gap: 12px; }
+.course {
+  min-width: 7ch;
+  font: 600 12px/1.5 var(--font-mono, monospace);
+  color: var(--muted);
+}
+.result {
+  margin-inline-start: auto;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+}
+.result[data-match="true"] { color: var(--accent); }
+.fields {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  margin-top: 10px;
+  font-size: 13px;
+  background: var(--panel);
+}
+.fields :is(th, td) { padding: 8px 10px; border: 1px solid var(--line); vertical-align: top; }
+.fields th:first-child { width: 22%; }
+.fields thead { font-size: 12px; color: var(--muted); }
+.fields td { white-space: pre-wrap; }
+
+@container (max-width: 540px) {
+  .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+  .line strong { grid-area: 2 / 1 / 3 / -1; }
+  .result { grid-column: 2; grid-row: 1; }
+  .fields :is(th, td) { padding: 6px; font-size: 12px; }
+  .fields th:first-child { width: 29%; }
+}
