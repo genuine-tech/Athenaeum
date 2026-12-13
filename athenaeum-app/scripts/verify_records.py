@@ -77,6 +77,8 @@ def records(page, role):
                 expect(panel.get_by_role("alert")).to_have_text("Room already booked")
                 expect(panel.locator("[name=faculty_name]")).to_have_value("Test")
                 panel.locator("[name=room]").fill("R1")
+                expect(submit).to_be_disabled()
+                panel.get_by_label("Confirm these changes", exact=False).check()
                 submit.click()
             expect(panel.get_by_text("Saved", exact=False)).to_be_visible()
             assert saves[-1]["kind"] == kind

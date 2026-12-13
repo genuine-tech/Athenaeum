@@ -42,6 +42,7 @@ function Editor({ kind, account, subject, date, changeSubject, changeDate, reloa
   const [data, setData] = useState<Register>();
   const [selected, select] = useState("");
   const [error, setError] = useState("");
+  const [confirmed, confirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draftId] = useState(() => crypto.randomUUID());
   const scoped = kind === "attendance" || kind === "grades";
@@ -64,7 +65,7 @@ function Editor({ kind, account, subject, date, changeSubject, changeDate, reloa
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !data) return;
+    if (busy || !data || !confirmed || !selected) return;
     const values = new FormData(event.currentTarget);
     const fields: Fields = {};
     values.forEach((v, key) => { fields[key] = String(v); });
@@ -111,7 +112,7 @@ function Editor({ kind, account, subject, date, changeSubject, changeDate, reloa
         {kind === "attendance" && <label>Class date<input type="date" max={campusToday()} value={date}
           onChange={e => { if (e.target.value && e.target.validity.valid) changeDate(e.target.value); }} /></label>}
         {ready && (canAdd || data.rows.length > 0) && <label>Record
-          <select required value={selected} onChange={e => { select(e.target.value); setError(""); }}>
+          <select required value={selected} onChange={e => { select(e.target.value); confirm(false); setError(""); }}>
             <option value="">Choose a record</option>
             {canAdd && <option value="new">+ Add new</option>}
             {data.rows.map(r => <option key={r.id} value={r.id}>{rowTitle(data, kind, r)}</option>)}
@@ -120,11 +121,16 @@ function Editor({ kind, account, subject, date, changeSubject, changeDate, reloa
         {ready && !canAdd && !data.rows.length && <p>{kind === "grades"
           ? "No students match this department and semester." : "No roll call was saved for this class date."}</p>}
       </fieldset>
-      {selected && <fieldset key={selected} disabled={busy} className={s.edit}>
+      {selected && <fieldset key={selected} disabled={busy} className={s.edit} onChange={event => {
+        if (event.target.getAttribute("name") !== "confirm") {
+          confirm(false);
+          setError("");
+        }
+      }}>
         <RecordFields data={data} kind={kind} row={row} />
-        <label><input required type="checkbox" /> Confirm these changes for {kind === "notices"
+        <label><input required type="checkbox" name="confirm" checked={confirmed} onChange={e => confirm(e.target.checked)} /> Confirm these changes for {kind === "notices"
           ? "all campus accounts" : kind === "timetable" ? "this course cohort" : "the selected student"}</label>
-        <button type="submit" className={s.submit}>{busy ? "Saving…" : row ? "Save changes" : "Publish record"}</button>
+        <button type="submit" disabled={!confirmed} className={s.submit}>{busy ? "Saving…" : row ? "Save changes" : "Publish record"}</button>
       </fieldset>}
     </form>}
     {error && <p role="alert" className={s.error}>{error}</p>}
