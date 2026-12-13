@@ -10,7 +10,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 4. Accounts and faculty | Complete | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
 | 5. Academic records | Complete | Staff maintain attendance, grades, notices and timetables. Students see only permitted data |
 | 6. Student services | Complete | Verify issued documents, fee statements and placement applications with authorized records |
-| 7. Frontend consistency | Open | Review primary student and staff journeys, typography, themes, navigation and empty states |
+| 7. Frontend consistency | Complete | Review primary student and staff journeys, typography, themes, navigation and empty states |
 | 8. Accessibility and performance | Open | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
 | 9. Release testing | Open | Automated end-to-end checks on a fresh deployment, permissions, errors and backup recovery |
 | 10. Deployment and handoff | Open | Verify deployed URL, environment, migration order, operating instructions and demo walkthrough |
@@ -91,4 +91,12 @@ The local production server delivered two marked test PDFs from live private sto
 
 Chromium with simulated responses covered application review, cancellation, recovery after a lost response, receipt search, revision mismatches and successful downloads. Both 390 and 1366 pixel layouts passed. All ten migrations ran on a fresh database. The production build, strict lint, TypeScript, 108 tests and the two-width smoke checks passed.
 
-Six phases are complete. Next, review frontend consistency across student and staff journeys. Accessibility and performance, release testing, and deployment and handoff follow.
+## Phase 7 verification · 13 December 2026
+
+Reviewed the Vault, Copilot, upload, campus services, analytics, profile and moderation in light and dark themes. Navigation now groups related tools and Analytics limits the queue shortcut to staff. The faculty queue uses the campus heading style, responsive rows, filter-specific empty states and confirmation before decisions.
+
+Run `python -B scripts/verify_frontend.py` from `athenaeum-app` with the local production server at `http://127.0.0.1:3002` or set `APP_URL`. Chromium tests use simulated accounts and submissions. They checked student and faculty navigation, the queue and confirmation controls at 320, 390, 768, 960 and 1366 pixels in both themes, plus retry, cancellation and conflicting decisions. No real moderation action was taken.
+
+The production build, strict lint, TypeScript and 108 automated tests passed. Academic records and student services browser checks passed, as did 11-route smoke checks at 390 and 1366 pixels and six live read endpoints.
+
+Seven phases are complete. Accessibility and performance are next, followed by release testing and deployment and handoff.
