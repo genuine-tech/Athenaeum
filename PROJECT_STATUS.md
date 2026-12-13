@@ -4,7 +4,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 
 | Phase | State | Exit checks |
 | --- | --- | --- |
-| 1. Academic demo database | In progress | Five subjects, 30 labeled resources, working files, real embeddings, repeatable setup and three retrieval checks |
+| 1. Academic demo database | Complete | Five subjects, 30 labeled resources, working files, real embeddings, repeatable setup and three retrieval checks |
 | 2. Upload and Resource Vault | Open | Fresh database setup, supported formats, duplicate handling, moderation, version changes and filtered semantic ranking tested together |
 | 3. Tutor and study aids | Open | Ask three questions, verify citations against actual passages, check summaries, quizzes and provider failures |
 | 4. Accounts and faculty | Open | Sign-up, recovery, profile editing, student and staff permissions tested with isolated accounts |
@@ -22,3 +22,19 @@ The library audit is running locally. The university inventory feed, official st
 ## Baseline · 13 December 2026
 
 The initial live check found five subjects and zero Vault resources. The preferred vector search RPC was absent. The app also supports the earlier chunk search RPC. The prior build passed 77 automated tests, heavily concentrated on the library.
+
+## Phase 1 verification · 13 December 2026
+
+The local production build used the live Supabase project. The public Vault and Analytics returned 30 ready demo resources across five subjects. The collection contains 40 PDF pages, 30 Gemini embeddings and 24 flashcard decks. A repeat import and a separate verification found zero outstanding changes.
+
+The live search function ranked a stored vector against itself at 1.0, returned zero rows for an excluded type and denied a direct anonymous call. Three questions ranked the expected PDF first without keyword fallback.
+
+| Topic | Top match | Similarity |
+| --- | --- | --- |
+| Repairing an unbalanced tree | AVL trees and double rotations | 0.716 |
+| Avoiding update anomalies | Normalization from functional dependencies to BCNF | 0.739 |
+| Evicting a memory page | Virtual memory and page replacement | 0.708 |
+
+All seven migrations ran in a fresh local PostgreSQL test database with pgvector and simulated Supabase roles. The production build, strict lint, TypeScript and 81 tests passed. Smoke checks covered 11 routes at 390 and 1366 pixels. Hosted deployment remains open.
+
+Next, verify a new upload through the normal application flow, including moderation, duplicate detection, version changes and filtered retrieval. The demo importer bypasses that flow.
