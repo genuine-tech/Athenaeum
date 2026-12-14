@@ -120,7 +120,7 @@ An isolated PGlite restore recovered indexed passages removed after the snapshot
 
 ## Phase 10 · Production deployment · 14 December 2026
 
-[Athenaeum is deployed](https://athenaeum-genuine-tech.vercel.app) on Vercel. The first successful production build used the application at `bb590ba`. The [handoff guide](athenaeum-app/docs/production.md) covers environment setup, migration order, exact authentication redirects, release verification, rollback and a demo.
+[Athenaeum is deployed](https://athenaeum-campus.vercel.app) on Vercel. The first successful production build used the application at `bb590ba`. The [handoff guide](athenaeum-app/docs/production.md) covers environment setup, migration order, exact authentication redirects, release verification, rollback and a demo.
 
 Public checks confirmed readiness, 30 published resources across five subjects, guest views for campus records, placement and attendance, and access to the Dijkstra resource. Semantic search ranked that lesson first among 20 distinct results with excerpts and no keyword fallback. Empty search returned 400. Guest requests for academic records, hall tickets, fee statements, inventory and profile activity returned 401.
 
