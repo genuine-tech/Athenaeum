@@ -1,7 +1,9 @@
 # 🏛️ ATHENAEUM
 ### Centralized Academic Resource Management & Institutional Intelligence Platform
 
-[![Next.js](https://img.shields.io/badge/Next.js-15.0_App_Router-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[Open Athenaeum](https://athenaeum-genuine-tech.vercel.app) · [Deployment guide and demo walkthrough](athenaeum-app/docs/production.md) · [Release checks](https://github.com/genuine-tech/Athenaeum/actions/workflows/verify-production.yml)
+
+[![Next.js](https://img.shields.io/badge/Next.js-16.3_App_Router-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_pgvector-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
@@ -134,7 +136,7 @@ Athenaeum implements 16 core platform specifications alongside a full campus ope
 | :---: | :--- | :--- | :--- |
 | **F-01** | **Campus access** | Supabase Auth and row policies enforce student, faculty and administrator permissions. | Navigation and API |
 | **F-02** | **Self-Organizing Ingestion** | Drag-and-drop upload studio where Gemini 2.5 Flash analyzes files, extracts metadata, predicts subjects, and generates topic tags. | `/upload` |
-| **F-03** | **Multi-Format Processing** | Native processing and sanity validation for PDF, DOCX, PPTX, PNG, and JPG up to 25MB with client-side and server-side verification. | `/upload` |
+| **F-03** | **Multi-Format Processing** | Native processing and sanity validation for PDF, DOCX, PPTX, PNG, and JPG up to 4 MiB on Vercel or 25 MiB self-hosted with client-side and server-side verification. | `/upload` |
 | **F-04** | **Hybrid Semantic Retrieval** | Combines full-text keyword indexing with **768-dimensional pgvector cosine distance** (`match_resource_chunks`), enabling concept-level search. | `/browse` |
 | **F-05** | **Grounded Cited RAG Tutoring** | Multi-turn conversational AI tutor that synthesizes responses strictly from retrieved lecture chunks, accompanied by clickable source citation cards. | `/chat` |
 | **F-06** | **Quality-Weighted Reputation** | Dynamic scoring combining net community votes with a **faculty verification multiplier** to rank top academic resources. | `/resources/[id]` |
@@ -172,7 +174,7 @@ Faculty rosters match a subject’s department and semester to the student profi
 
 ```mermaid
 flowchart TB
-    subgraph CLIENT["Client Tier (Next.js 15 + React 19)"]
+    subgraph CLIENT["Client Tier (Next.js 16 + React 19)"]
         UI["Quantum Liquid Glass UI\nTailwind CSS v4 + Framer Motion"]
         THREE["3D WebGL Engines\nThree.js Galaxy & Constellation Graph"]
         VOICE["Web Speech API\nReal-Time Speech-to-Text"]
@@ -181,7 +183,7 @@ flowchart TB
 
     subgraph API["Serverless API Tier (Next.js App Router)"]
         AUTH_SYNC["/api/auth/sync-profile\nProfile Provisioning & RLS Sync"]
-        INGEST["/api/resources/upload\nMulti-Format Sanitization (25MB)"]
+        INGEST["/api/resources/upload\nMulti-Format Sanitization (4 MiB hosted, 25 MiB self-hosted)"]
         PROC["/api/resources/[id]/process\nAsync AI Pipeline Orchestrator"]
         SEARCH["/api/search/semantic\nCosine Vector Retrieval"]
         CHAT["/api/chat\nMulti-Turn Grounded RAG"]
@@ -239,7 +241,7 @@ sequenceDiagram
     participant Embed as gemini-embedding-001
     participant DB as Postgres + pgvector
 
-    User->>UI: Drops file (PDF/DOCX/PPTX, < 25MB)
+    User->>UI: Drops file (PDF/DOCX/PPTX, within the host limit)
     UI->>Storage: Uploads raw file to 'resources' bucket
     Storage-->>UI: Returns storage path & public URL
     UI->>DB: Inserts resource record (status: 'processing')
@@ -355,7 +357,7 @@ Apply `0005_faculty_access.sql` after the core schema and grants. New accounts s
 
 | Layer | Technology | Architectural Rationale |
 | :--- | :--- | :--- |
-| **Web Framework** | **Next.js 15 (App Router)** | Serverless Route Handlers, React Server Components (RSC), Turbopack compilation. |
+| **Web Framework** | **Next.js 16 (App Router)** | Serverless Route Handlers, React Server Components (RSC), Turbopack compilation. |
 | **Frontend Library** | **React 19** | Modern state management, concurrent rendering, dynamic transitions. |
 | **Language** | **TypeScript 5 (Strict)** | End-to-end type safety across database schemas, API payloads, and UI props (`tsc --noEmit` clean). |
 | **Styling & Theme** | **Tailwind CSS v4** | Bespoke **Quantum Liquid Glass Design System**, dynamic backdrop filters, kinetic mesh physics. |
@@ -437,13 +439,13 @@ $$;
 For a production candidate, follow the [release testing guide](athenaeum-app/docs/release-testing.md). It covers a clean install, browser and API checks, recovery testing and optional live Gemini verification.
 
 ### Prerequisites
-- **Node.js**: v18.x or v20.x installed
+- **Node.js**: 22.x installed
 - **Supabase Account**: A PostgreSQL instance with the `vector` extension activated
 - **Google Gemini API Key**: Acquired via [Google AI Studio](https://ai.google.dev/)
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-username/Athenaeum.git
+git clone https://github.com/genuine-tech/Athenaeum.git
 cd Athenaeum/athenaeum-app
 ```
 
@@ -589,7 +591,7 @@ Follow this 5-minute presentation script when demonstrating Athenaeum to evaluat
 Athenaeum adheres to enterprise institutional governance standards:
 - **Supabase Row-Level Security (RLS)**: Enforces strict data access rules at the PostgreSQL layer. Students can view approved resources; faculty can inspect quarantined submissions.
 - **Review queue** covers low-confidence or non-academic classifications, processing errors and pending submissions. Only staff can approve or reject them.
-- **Input Validation & Sanitization**: Comprehensive client and server-side validation rejecting files over 25MB or unauthorized MIME types.
+- **Input Validation & Sanitization**: Comprehensive client and server-side validation rejecting files over the deployment limit or unauthorized MIME types.
 - **Quality-Weighted Reputation**: Sybil-resistant voting mechanisms prevent double-voting and weight faculty endorsements with a 1.5x score multiplier.
 
 ---
@@ -602,7 +604,7 @@ Athenaeum/
 ├── JUDGES_PRESENTATION_DOSSIER.md # Live hackathon demo script & pitch guide
 ├── MASTER_BUILD_SPEC (1).md       # Architectural blueprints & feature contracts
 ├── README.md                      # Project master documentation (You are here)
-└── athenaeum-app/                 # Next.js 15 Full-Stack Web Application
+└── athenaeum-app/                 # Next.js 16 Full-Stack Web Application
     ├── app/
     │   ├── (app)/                 # Authenticated application shell
     │   │   ├── analytics/         # F-15 Institutional Coverage Radar
