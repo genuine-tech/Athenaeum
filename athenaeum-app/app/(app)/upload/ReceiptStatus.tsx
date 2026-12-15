@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { resourceFormats } from "@/lib/resource-formats";
 import { useEffect, useRef, useState } from "react";
 import {
   Archive,
@@ -73,12 +75,13 @@ export default function ReceiptStatus({
 }) {
   const startingStatus = readStatus(initialStatus);
   const [status, setStatus] = useState(startingStatus);
+  const [classification, setClassification] = useState<{ type: string; tags: string[] } | null>(null);
   const [checkState, setCheckState] = useState<CheckState>("watching");
   const [checkAgain, setCheckAgain] = useState(0);
   const label = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (checkAgain === 0 && startingStatus && startingStatus !== "processing") return;
+    if (checkAgain === 0 && startingStatus && startingStatus !== "processing" && startingStatus !== "ready") return;
 
     const supabase = createClient();
     const controller = new AbortController();
@@ -88,7 +91,7 @@ export default function ReceiptStatus({
       try {
         const { data, error } = await supabase
           .from("resources")
-          .select("status")
+          .select("status, resource_type, ai_tags")
           .eq("id", resourceId)
           .abortSignal(
             AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
@@ -97,12 +100,21 @@ export default function ReceiptStatus({
 
         if (controller.signal.aborted) return;
         const latest = readStatus(data?.status);
-        if (error || !latest) {
+        if (error || !data || !latest) {
           setCheckState("unavailable");
           return;
         }
 
         setStatus(latest);
+        if (latest === "ready") {
+          const tags: string[] = Array.isArray(data.ai_tags)
+            ? data.ai_tags.filter((tag: unknown) => typeof tag === "string" && tag.trim())
+            : [];
+          setClassification({
+            type: data.resource_type,
+            tags: [...new Set(tags)].slice(0, 6),
+          });
+        }
         setCheckState("watching");
         if (latest !== "processing") return;
 
@@ -123,6 +135,7 @@ export default function ReceiptStatus({
     };
   }, [resourceId, startingStatus, checkAgain]);
 
+  const format = resourceFormats.find(([key]) => key === classification?.type);
   const current = status ? states[status] : null;
   const reviewPending = status === "needs_review" || status === "pending_approval";
   const canCheck = reviewPending ||
@@ -137,7 +150,9 @@ export default function ReceiptStatus({
     detail =
       "Automatic checks have paused. Check again here or open the resource later.";
   } else if (checkState === "unavailable") {
-    detail = "We couldn't check the latest status. Your upload was saved.";
+    detail = status === "ready"
+      ? "Your resource is ready. Additional details couldn’t load."
+      : "We couldn't check the latest status. Your upload was saved.";
   }
 
   return (
@@ -155,6 +170,16 @@ export default function ReceiptStatus({
             : text}
         </span>
         <p>{detail}</p>
+        {status === "ready" && classification && (format || classification.tags.length > 0) && (
+          <nav aria-label="Related Vault materials" className={styles.related}>
+            {format && (
+              <Link href={"/browse?type=" + format[0]}>Browse {format[1].toLowerCase()}</Link>
+            )}
+            {classification.tags.map(tag => (
+              <Link key={tag} href={"/browse?search=" + encodeURIComponent(tag)}>#{tag}</Link>
+            ))}
+          </nav>
+        )}
       </div>
       {canCheck && (
         <button
