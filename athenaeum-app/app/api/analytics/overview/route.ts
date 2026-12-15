@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   coverageTarget,
+  subjectBreakdown,
   type AnalyticsOverviewData,
   type CoverageGap,
 } from "@/lib/analytics-overview";
@@ -97,10 +98,10 @@ export async function GET(request: Request) {
       }
     }
 
-    const coverageGaps = subjects
-      .map((subject) => ({
-        ...subject,
-        resource_count: subjectCounts.get(subject.id) ?? 0,
+    const breakdown = subjectBreakdown(subjects, resources);
+    const coverageGaps = breakdown
+      .map(({ id, name, code, department, resource_count }) => ({
+        id, name, code, department, resource_count,
       }))
       .filter((subject) => subject.resource_count < coverageTarget)
       .sort(
@@ -118,6 +119,7 @@ export async function GET(request: Request) {
       recentUploads,
       totalSubjects: subjects.length,
       coverageGaps,
+      subjectBreakdown: breakdown,
       typeDistribution: Object.fromEntries(typeCounts),
     };
 
