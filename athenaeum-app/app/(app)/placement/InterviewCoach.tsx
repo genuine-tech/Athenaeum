@@ -13,6 +13,7 @@ import {
   type PrepGuide,
   type PrepTarget,
 } from "@/lib/placement-prep";
+import { PracticeDesk } from "./PracticeDesk";
 import placement from "./placement.module.css";
 import styles from "./coach.module.css";
 
@@ -54,7 +55,7 @@ export function InterviewCoach({
           Interview coach
         </h2>
         <p>
-          Practice technical questions and prepare examples for your interview.
+          Start with a warm-up or generate technical questions for your role.
         </p>
       </header>
 
@@ -144,79 +145,12 @@ export function InterviewCoach({
         </p>
       )}
 
-      {session?.state === "ready" && (
-        <div className={styles.guide}>
-          <section className={styles.focus} aria-label="Practice focus">
-            <div>
-              <p className={styles.company}>{session.target.company}</p>
-              <h3>{session.target.role}</h3>
-              <span className={styles.source}>
-                {session.isSample ? "Sample guide" : "AI-generated practice"}
-              </span>
-            </div>
-            <div>
-              <p className={styles.focusLabel}>Practice focus</p>
-              <p>{session.guide.interviewFocus}</p>
-              {session.isSample && (
-                <p className={styles.sampleNote}>
-                  This guide uses general practice questions.
-                </p>
-              )}
-            </div>
-          </section>
-
-          <div className={styles.study}>
-            <section
-              className={styles.questions}
-              aria-labelledby="practice-questions-title"
-            >
-              <h3 id="practice-questions-title">Technical practice</h3>
-              {session.guide.technicalQuestions.map(
-                ({ topic, question, hint }, index) => (
-                  <article
-                    className={styles.question}
-                    key={`${index}-${question}`}
-                  >
-                    <p className={styles.topic}>{topic}</p>
-                    <h4>{question}</h4>
-                    <details className={styles.hint}>
-                      <summary>
-                        <span className={styles.showHint}>Show hint</span>
-                        <span className={styles.hideHint}>Hide hint</span>
-                        <span className="sr-only">
-                          {" "}
-                          for question {index + 1}
-                        </span>
-                        <ChevronDown aria-hidden="true" />
-                      </summary>
-                      <p>{hint}</p>
-                    </details>
-                  </article>
-                ),
-              )}
-            </section>
-
-            <aside
-              className={styles.notes}
-              aria-label="Interview preparation notes"
-            >
-              <section className={styles.note}>
-                <h3>Behavioral prep</h3>
-                <p>{session.guide.behavioralTip}</p>
-              </section>
-              {session.guide.dosAndDonts.length > 0 && (
-                <section className={styles.note}>
-                  <h3>Interview tips</h3>
-                  <ul>
-                    {session.guide.dosAndDonts.map((tip, index) => (
-                      <li key={`${index}-${tip}`}>{tip}</li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </aside>
-          </div>
-        </div>
+      {target && (
+        <PracticeDesk
+          target={target}
+          guide={session?.state === "ready" ? session.guide : undefined}
+          sample={session?.state === "ready" && session.isSample}
+        />
       )}
     </section>
   );
