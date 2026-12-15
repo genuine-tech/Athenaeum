@@ -1,3 +1,4 @@
+import CourseShelf, { matchesCourse } from "./CourseShelf";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
@@ -57,10 +58,29 @@ const money = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 0,
 });
 
-export function useLibrarySession() {
+function useLibraryFilters() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [availableOnly, setAvailableOnly] = useState(false);
+  function clearFilters() {
+    setQuery("");
+    setCategory("");
+    setAvailableOnly(false);
+  }
+
+  return {
+    query,
+    setQuery,
+    category,
+    setCategory,
+    availableOnly,
+    setAvailableOnly,
+    clearFilters,
+  };
+}
+
+export function useLibrarySession() {
+  const filters = useLibraryFilters();
   const [results, setResults] = useState<Record<string, Outcome>>({});
   const pending = useRef(new Set<string>());
 
@@ -119,20 +139,8 @@ export function useLibrarySession() {
     }
   }
 
-  function clearFilters() {
-    setQuery("");
-    setCategory("");
-    setAvailableOnly(false);
-  }
-
   return {
-    query,
-    setQuery,
-    category,
-    setCategory,
-    availableOnly,
-    setAvailableOnly,
-    clearFilters,
+    ...filters,
     perform,
     results,
   };
@@ -296,11 +304,15 @@ function BookRow({ book, session }: { book: Book; session: Session }) {
 
 export default function DigitalLibrary({
   records,
-  session,
+  session: persistent,
+  course,
 }: {
+  course: string;
   records?: LibraryRecords;
   session: Session;
 }) {
+  const scoped = useLibraryFilters();
+  const session = course ? { ...persistent, ...scoped } : persistent;
   const searchInput = useRef<HTMLInputElement>(null);
 
   if (!records) {
@@ -311,7 +323,7 @@ export default function DigitalLibrary({
     );
   }
 
-  const books = records.catalog ?? [];
+  const books = (records.catalog ?? []).filter(book => matchesCourse(book.courseCode, course));
   const loans = records.issued ?? [];
   const categories = [
     ...new Set(books.map((book) => book.category).filter(Boolean)),
@@ -332,7 +344,7 @@ export default function DigitalLibrary({
         This library uses sample records. Holds and renewals are simulated.{" "}
         <Link className="underline underline-offset-4" href="/auth?next=library">Sign in to open your library</Link>
       </p>
-      {records.stats && (
+      {!course && records.stats && (
         <dl className={styles.metrics}>
           <div>
             <dt>Books borrowed</dt>
@@ -352,7 +364,7 @@ export default function DigitalLibrary({
         </dl>
       )}
 
-      <details className={styles.loans}>
+      <details className={styles.loans} hidden={Boolean(course)}>
         <summary className={styles.loanSummary}>
           <BookOpen aria-hidden="true" />
           <span>Active loans</span>
@@ -370,7 +382,10 @@ export default function DigitalLibrary({
         )}
       </details>
 
-      <section className={styles.catalogue} aria-labelledby="catalogue-heading">
+      <CourseShelf course={course} titles={books.length}
+        available={books.reduce((sum, book) => sum + book.availableCopies, 0)}
+        onShowAll={persistent.clearFilters} />
+      <section hidden={Boolean(course && !books.length)} className={styles.catalogue} aria-labelledby="catalogue-heading">
         <header className={styles.catalogHead}>
           <h3 id="catalogue-heading">Book catalogue</h3>
           <div

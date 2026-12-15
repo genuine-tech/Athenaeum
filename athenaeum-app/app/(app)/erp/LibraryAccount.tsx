@@ -17,7 +17,7 @@ const messages = new Map([
   ["returned", "Return recorded."],
 ]);
 
-export default function LibraryAccount({ account }: { account: string }) {
+export default function LibraryAccount({ account, course }: { account: string; course: string }) {
   const [data, setData] = useState<LibrarySnapshot | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(true);
@@ -173,7 +173,7 @@ export default function LibraryAccount({ account }: { account: string }) {
               else void sync(undefined, true);
             }} />
           )}
-          <LibraryCatalog data={data} busy={busy} perform={sync} />
+          <LibraryCatalog key={course} course={course} data={data} busy={busy} perform={sync} />
         </>
       )}
     </div>
