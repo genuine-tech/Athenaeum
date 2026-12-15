@@ -1,16 +1,18 @@
+import { answerWithReferences } from "@/lib/chat-presentation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Sparkles } from "lucide-react";
 import { CopyButton } from "../resources/[id]/StudyDesk";
 import s from "./chat.module.css";
 
-export type Source = { id: string; title: string };
+export type Source = { id: string; title: string; quotes?: string[] };
 export type Turn = {
   id: string;
   question: string;
   subject: string;
   answer?: string;
   sources: Source[];
+  related?: boolean;
   error?: string;
 };
 const path = (id: string) => "/resources/" + encodeURIComponent(id);
@@ -19,17 +21,11 @@ export function exportNotes(turns: Turn[]) {
     .map((t) =>
       [
         "## " + t.question,
-        t.answer || t.error || "Awaiting an answer",
-        ...t.sources.map(
-          (source, i) =>
-            "[" +
-            (i + 1) +
-            "] [" +
-            source.title.replace(/[\[\]]/g, "") +
-            "](" +
-            location.origin +
-            path(source.id) +
-            ")",
+        answerWithReferences(
+          t.answer || t.error || "Awaiting an answer",
+          t.sources,
+          location.origin,
+          t.related,
         ),
       ].join("\n\n"),
     )
@@ -59,20 +55,46 @@ export function Answer({ turn }: { turn: Turn }) {
       <FormattedAnswer text={answer} sources={sources} />
       {sources.length ? (
         <section className={s.sources}>
-          <h3>Sources</h3>
-          {sources.map(({ id, title }, i) => (
-            <Link key={id} href={path(id)}>
-              <span>{i + 1}</span>
-              <BookOpen />
-              {title}
-              <ArrowUpRight />
-            </Link>
+          <h3>{turn.related ? "Related reading" : "Sources"} · {sources.length}</h3>
+          {sources.map(({ id, title, quotes }, i) => (
+            <div key={id} className={s.source}>
+              <Link href={path(id)}>
+                <span>{i + 1}</span>
+                <BookOpen aria-hidden="true" />
+                {title}
+                <ArrowUpRight aria-hidden="true" />
+              </Link>
+              {!!quotes?.length && (
+                <details
+                  onToggle={event => {
+                    const details = event.currentTarget;
+                    if (details.open) {
+                      const composer = document.getElementById("copilot-composer");
+                      const bottom = composer?.getBoundingClientRect().top ?? window.innerHeight;
+                      const rect = details.getBoundingClientRect();
+                      const overlap = rect.bottom - Math.min(window.innerHeight, bottom) + 22;
+                      if (overlap > 0) {
+                        window.scrollBy(0, Math.min(overlap, Math.max(0, rect.top - 96)));
+                      }
+                    }
+                  }}
+                >
+                  <summary>
+                    {quotes.length === 1 ? "Supporting passage" : `${quotes.length} supporting passages`}
+                  </summary>
+                  {quotes.map(quote => <blockquote key={quote}>{quote}</blockquote>)}
+                </details>
+              )}
+            </div>
           ))}
         </section>
       ) : (
         <small>No sources were cited for this answer.</small>
       )}
-      <CopyButton label="Copy answer" text={answer} />
+      <CopyButton
+        label="Copy answer"
+        text={() => answerWithReferences(answer, sources, location.origin, turn.related)}
+      />
     </article>
   );
 }

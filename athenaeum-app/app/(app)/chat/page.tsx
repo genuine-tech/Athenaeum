@@ -1,9 +1,24 @@
 "use client";
 import { Suspense, useEffect, useRef, useState, useLayoutEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUp,
+  ArrowUpLeft,
+  Check,
+  Network,
+  Cpu,
+  Database,
+  Library,
+  Layers,
+  BrainCircuit,
+  Scale,
+  Lightbulb,
+  ListChecks,
   ArrowUpRight,
+  PencilLine,
+  X,
   BookOpen,
   ChevronDown,
   Download,
@@ -14,78 +29,62 @@ import {
   Sparkles,
   Square,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { buildSources, messageLimit } from "@/lib/chat-presentation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Answer, exportNotes, type Turn } from "./Answer";
 import { useVoice } from "./useVoice";
 import s from "./chat.module.css";
 import { HistoryButton } from "./HistoryPanel";
+import { ThreadIndex } from "./ThreadIndex";
 import { authHeaders, saveGuest, type Saved } from "./history";
 type Subject = { id: string; name: string; code: string | null };
-const promptCategories = [
+const courses = [
   {
-    name: "Algorithms",
-    prompts: [
-      "Explain QuickSort and MergeSort. When would I choose each one?",
+    name: "Data Structures", icon: Layers,
+    examples: [
+      "Why does Dijkstra’s algorithm need nonnegative edge weights?",
+      "Compare QuickSort and MergeSort for nearly sorted data.",
       "Give me three practice questions about B-trees.",
-      "Why can Dijkstra’s algorithm fail with negative edge weights?",
     ],
   },
   {
-    name: "Systems",
-    prompts: [
-      "Summarize the ACID properties in DBMS with real examples.",
-      "What is deadlock in Operating Systems and the four Coffman conditions?",
-      "Explain normal forms 1NF through BCNF with student database examples.",
+    name: "Database Management Systems", icon: Database,
+    examples: [
+      "Explain ACID properties using a bank transfer.",
+      "Compare 3NF and BCNF with a student database example.",
+      "Quiz me on functional dependencies, one question at a time.",
     ],
   },
   {
-    name: "Machine learning",
-    prompts: [
-      "Explain backpropagation in neural networks simply.",
-      "Compare supervised and unsupervised learning with examples.",
-      "How does attention work in a transformer?",
+    name: "Computer Networks", icon: Network,
+    examples: [
+      "Walk me through a TCP handshake.",
+      "Compare TCP and UDP for video calls.",
+      "Give me a subnetting problem with a worked solution.",
+    ],
+  },
+  {
+    name: "Operating Systems", icon: Cpu,
+    examples: [
+      "Explain the four conditions for deadlock.",
+      "Compare paging and segmentation with an example.",
+      "Give me a practice problem on page replacement.",
+    ],
+  },
+  {
+    name: "Machine Learning", icon: BrainCircuit,
+    examples: [
+      "Explain backpropagation in simple terms.",
+      "Compare supervised and unsupervised learning.",
+      "Quiz me on precision and recall using a confusion matrix.",
     ],
   },
 ];
-
-function OrbitMark() {
-  return (
-    <svg
-      className={s.mark}
-      viewBox="0 0 260 116"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-    >
-      <g opacity=".65" strokeWidth=".8">
-        {[0, 30, 60, 90, 120, 150].map((angle) => (
-          <ellipse
-            key={angle}
-            cx="130"
-            cy="58"
-            rx="51"
-            ry="23"
-            transform={"rotate(" + angle + " 130 58)"}
-          />
-        ))}
-        <ellipse
-          cx="130"
-          cy="58"
-          rx="102"
-          ry="18"
-          transform="rotate(-12 130 58)"
-        />
-        <circle cx="130" cy="58" r="56" strokeDasharray="1 5" />
-      </g>
-      <g fill="currentColor" stroke="none">
-        <circle cx="47" cy="86" r="3" />
-        <circle cx="217" cy="31" r="3" />
-        <path d="M130 23Q134 54 161 58Q134 62 130 93Q126 62 99 58Q126 54 130 23M57 24l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM205 77l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" />
-      </g>
-    </svg>
-  );
-}
+const intentions = [
+  { name: "Explain", icon: Lightbulb },
+  { name: "Compare", icon: Scale },
+  { name: "Practice", icon: ListChecks },
+];
 
 export default function ChatPage() {
   return (
@@ -119,7 +118,14 @@ function Conversation({
   const [subject, setSubject] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, write] = useState(initial);
-  const [category, choose] = useState(0);
+  const remaining = messageLimit - draft.trim().length;
+  const selected = subjects.find(item => item.id === subject);
+  const course = courses.find(item => item.name === selected?.name);
+  const examples = course?.examples ?? (selected ? [
+    `Explain a core concept from my ${selected.name} materials.`,
+    `Compare two related ideas from ${selected.name} with examples.`,
+    `Give me three practice questions about ${selected.name}.`,
+  ] : [courses[0].examples[0], courses[4].examples[1], courses[1].examples[2]]);
 
   const [session, setSession] = useState<string | null>(null);
   const [updated, setUpdated] = useState("");
@@ -153,9 +159,27 @@ function Conversation({
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const latest = useRef<HTMLDivElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
   const voice = useVoice(draft, write);
   const last = turns.at(-1);
   const busy = !!last && !last.answer && !last.error;
+  function subjectName(id: string) {
+    return id ? subjects.find(item => item.id === id)?.name ?? "Course materials" : "All subjects";
+  }
+  function jump(index: number) {
+    const turn = thread.current?.children[index];
+    if (!(turn instanceof HTMLElement)) return;
+    turn.focus({ preventScroll: true });
+    turn.scrollIntoView({ block: "start" });
+  }
+  function prepareQuestion(turn: Turn, prefix?: string) {
+    if (busy || draft) return;
+    voice.stop();
+    setSubject(turn.subject);
+    const question = prefix ? `${prefix}\n\n${turn.question}` : turn.question;
+    write(question);
+    input.current?.focus();
+  }
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/subjects", { signal: controller.signal })
@@ -194,7 +218,7 @@ function Conversation({
   }
   async function send(retry?: Turn) {
     const question = retry?.question ?? draft.trim();
-    if (!question || request.current) return;
+    if (!question || question.length > messageLimit || request.current) return;
     voice.stop();
     const id = crypto.getRandomValues(new Uint32Array(4)).join("-");
     const scope = retry?.subject ?? subject;
@@ -232,35 +256,11 @@ function Conversation({
       if (typeof data.answer !== "string" || !data.answer.trim()) throw Error();
       setSession(userId ? data.session_id : session || "guest-" + id);
       setUpdated(new Date().toISOString());
-      const ids = [
-        ...new Set<string>(
-          (Array.isArray(data.cited_resource_ids)
-            ? data.cited_resource_ids
-            : []
-          ).filter((v: unknown) => typeof v === "string" && v.length > 0),
-        ),
-      ];
-      const sources = ids.map((id, i) => ({
-        id,
-        title: "Library resource " + (i + 1),
-      }));
-      patch(id, { answer: data.answer, sources });
-      if (ids.length)
-        void createClient()
-          .from("resources")
-          .select("id,title")
-          .in("id", ids)
-          .then(({ data: rows }) => {
-            if (rows?.length)
-              patch(id, {
-                sources: sources.map((source) => ({
-                  ...source,
-                  title:
-                    rows.find((row) => row.id === source.id)?.title ||
-                    source.title,
-                })),
-              });
-          });
+      patch(id, {
+        answer: data.answer,
+        sources: buildSources(data),
+        related: data.mode === "related",
+      });
     } catch {
       if (!controller.signal.aborted)
         patch(id, {
@@ -328,34 +328,95 @@ function Conversation({
           leaving.
         </p>
       )}
+      <div className={s.workspace}>
+        <aside className={s.library} aria-label="Subject library">
+          <div className={s.illustration}>
+            <Image src="/vault-book.webp" alt="" width={640} height={213} unoptimized />
+          </div>
+          <h2>Study subjects</h2>
+          <div role="group" aria-label="Choose a subject">
+            {[{ id: "", name: "All subjects" }, ...subjects].map(item => {
+              const Icon = item.id
+                ? courses.find(course => course.name === item.name)?.icon ?? BookOpen
+                : Library;
+              return (
+                <button key={item.id} aria-pressed={subject === item.id}
+                  onClick={() => setSubject(item.id)}>
+                  <Icon aria-hidden="true" />
+                  {item.name}
+                  {subject === item.id && <Check aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+          <Link href={subject ? "/browse?subject=" + encodeURIComponent(subject) : "/browse"}>
+            Browse materials <ArrowUpRight aria-hidden="true" />
+          </Link>
+        </aside>
       <div className={last ? s.conversation : s.welcome}>
         {!last ? (
           <div className={s.intro}>
-            <OrbitMark />
+            <div className={s.eyebrow}><Sparkles aria-hidden="true" />Study session</div>
+            <Image className={s.mobileBook} src="/vault-book.webp" alt="" width={640} height={213} unoptimized />
             <h1>
               What are we <em>studying?</em>
             </h1>
             <p>
-              Ask about your course materials and follow the sources back to the
-              Vault.
+              Ask a question and check the passages Copilot cites from your course materials.
             </p>
           </div>
         ) : (
           <div
+            ref={thread}
             className={s.thread}
             aria-label="Conversation"
             role="log"
             aria-live="polite"
           >
-            {turns.map((t) => (
+            {turns.map((t, index) => (
               <div
                 key={t.id}
                 ref={t === last ? latest : undefined}
                 className={s.turn}
+                role="group"
+                aria-label={`Question ${index + 1} of ${turns.length}`}
+                tabIndex={-1}
               >
-                <p className={s.question}>{t.question}</p>
+                <div className={s.context}>
+                  <span>Question {String(index + 1).padStart(2, "0")}</span>
+                  <span>{subjectName(t.subject)}</span>
+                </div>
+                <div className={s.question}>
+                  <p>{t.question}</p>
+                  {!busy && !draft && (
+                    <button
+                      type="button"
+                      aria-label="Reuse question"
+                      title="Reuse question"
+                      onClick={() => prepareQuestion(t)}
+                    >
+                      <PencilLine />
+                    </button>
+                  )}
+                </div>
                 {t.answer ? (
-                  <Answer turn={t} />
+                  <>
+                    <Answer turn={t} />
+                    <div className={s.followUps} role="group" aria-label={`Follow up on question ${index + 1}`}>
+                      <button disabled={busy || !!draft}
+                        onClick={() => prepareQuestion(t, "Explain this in simpler terms with a short example.")}>
+                        <Lightbulb aria-hidden="true" /> Simplify
+                      </button>
+                      <button disabled={busy || !!draft}
+                        onClick={() => prepareQuestion(t, "Walk me through a worked example for this question.")}>
+                        <BookOpen aria-hidden="true" /> Show example
+                      </button>
+                      <button disabled={busy || !!draft}
+                        onClick={() => prepareQuestion(t, "Quiz me on this topic one question at a time. Wait for my answer.")}>
+                        <ListChecks aria-hidden="true" /> Quiz me
+                      </button>
+                    </div>
+                  </>
                 ) : t.error ? (
                   <div className={s.failure}>
                     <p>{t.error}</p>
@@ -377,7 +438,11 @@ function Conversation({
           </div>
         )}
         <div className={s.dock}>
+          {turns.length > 1 && (
+            <ThreadIndex turns={turns} jump={jump} subjectName={subjectName} />
+          )}
           <form
+            id="copilot-composer"
             ref={form}
             className={s.composer}
             onSubmit={(e) => {
@@ -388,6 +453,8 @@ function Conversation({
             <textarea
               ref={input}
               aria-label="Message Copilot"
+              aria-describedby="composer-hint"
+              aria-invalid={remaining < 0}
               placeholder={
                 last
                   ? "Ask a follow-up question…"
@@ -429,6 +496,16 @@ function Conversation({
                 </select>
                 <ChevronDown />
               </label>
+              {draft && (
+                <button type="button" aria-label="Clear draft" title="Clear draft"
+                  onClick={() => {
+                    voice.stop();
+                    write("");
+                    input.current?.focus();
+                  }}>
+                  <X />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={voice.listening ? "Stop listening" : "Voice input"}
@@ -452,58 +529,54 @@ function Conversation({
                   key="send"
                   className={s.send}
                   type="submit"
-                  disabled={!draft.trim()}
+                  disabled={!draft.trim() || remaining < 0}
                   aria-label="Send message"
                 >
-                  <ArrowUp />
+                  <span>Send</span><ArrowUp />
                 </button>
               )}
             </div>
           </form>
-          <div className={s.hint} role="status">
-            {voice.listening
+          <div id="composer-hint" className={s.hint} role="status">
+            {remaining < 0
+              ? `Remove ${-remaining} character${remaining === -1 ? "" : "s"} to send (4,000 maximum).`
+              : remaining <= 200
+              ? `${remaining} characters remaining`
+              : voice.listening
               ? "Listening…"
               : voice.notice ||
                 (subjectError
                   ? "Subject filters are unavailable."
                   : last
                     ? "Check important details against the original materials."
-                    : "Enter to send · Shift + Enter for a new line")}
+                    : <><span className={s.keys}>Enter to send · Shift + Enter for a new line</span><span className={s.touch}>Choose a subject to narrow your search.</span></>)}
           </div>
         </div>
         {!last && (
           <section className={s.examples} aria-label="Example questions">
-            <div
-              className={s.categories}
-              role="group"
-              aria-label="Example topics"
-            >
-              {promptCategories.map(({ name }, i) => (
-                <button
-                  key={name}
-                  aria-pressed={category === i}
-                  onClick={() => choose(i)}
-                >
-                  {name}
-                </button>
-              ))}
+            <h2>Start with a question</h2>
+            <div className={s.prompts} key={subject}>
+              {examples.map((prompt, index) => {
+                const { name, icon: Icon } = intentions[index];
+                return (
+                  <button key={prompt} className={s.prompt}
+                    onClick={() => {
+                      voice.stop();
+                      const existing = draft.trimEnd();
+                      write(existing && !examples.includes(existing)
+                        ? existing + "\n" + prompt : prompt);
+                      input.current?.focus();
+                    }}>
+                    <Icon aria-hidden="true" />
+                    <span><strong>{name}</strong>{prompt}</span>
+                    <ArrowUpLeft aria-hidden="true" />
+                  </button>
+                );
+              })}
             </div>
-            {promptCategories[category].prompts.map((prompt) => (
-              <button
-                key={prompt}
-                className={s.prompt}
-                onClick={() => {
-                  voice.stop();
-                  write(prompt);
-                  input.current?.focus();
-                }}
-              >
-                {prompt}
-                <ArrowUpRight />
-              </button>
-            ))}
           </section>
         )}
+      </div>
       </div>
     </div>
   );
