@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { sortOptions, type VaultSort } from "@/lib/vault-sort";
 import Image from "next/image";
 import Link from "next/link";
 import { resourceFormats } from "@/lib/resource-formats";
 import { readVaultFilters, type VaultView } from "@/lib/vault-navigation";
 import { maxSemanticQueryLength, minSemanticQueryLength, normalizeSearchQuery, type VaultFallback } from "@/lib/vault-search";
 import {
+  ArrowDownWideNarrow,
   Search,
   X,
   Sparkles,
@@ -64,6 +66,8 @@ type Subject = { id: string; name: string; code: string | null };
 type Props = {
   filters: Filters;
   update: (change: Partial<Filters>) => void;
+  sort: VaultSort;
+  setSort: (value: VaultSort) => void;
   view: VaultView;
   setView: (v: VaultView) => void;
   count: number;
@@ -77,6 +81,8 @@ type Props = {
 export function Discovery({
   filters,
   update,
+  sort,
+  setSort,
   view,
   setView,
   count,
@@ -117,6 +123,7 @@ export function Discovery({
         e.ctrlKey ||
         e.altKey ||
         e.metaKey ||
+        document.querySelector("dialog[open]") ||
         (e.target instanceof HTMLElement &&
           e.target.closest("input,textarea,select,[contenteditable]"))
       )
@@ -128,6 +135,8 @@ export function Discovery({
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
   const canAsk = normalized.length >= minSemanticQueryLength && normalized.length <= maxSemanticQueryLength;
+  const activeSubject = subjects?.find(item => item.id === subject)?.name ?? "Selected subject";
+  const activeFormat = formats.find(([key]) => key === type)?.[1] ?? "Selected format";
   const clear = () => {
     setDraft(null);
     update({ search: "", ai: false });
@@ -153,8 +162,7 @@ export function Discovery({
             Resource <em>Vault</em>
           </h1>
           <p>
-            Search course materials by keyword, or use AI to find related
-            concepts.
+            Type to search titles and summaries. Use AI search to find related concepts.
           </p>
         </div>
         <Image
@@ -330,7 +338,7 @@ export function Discovery({
         </div>
       </div>
       <div className={s.status}>
-        <span role="status">
+        <span role="status" tabIndex={-1} id="vault-result-count">
           {loading
             ? ai ? "Searching by meaning…" : "Looking for resources…"
             : failed
@@ -345,9 +353,50 @@ export function Discovery({
                 (count === 50 ? " shown" : "")}
         </span>
         {filtered && (
-          <button onClick={reset}>
-            Clear all <X />
-          </button>
+          <div className={s.applied} role="group" aria-label="Applied filters">
+            {subject && (
+              <button type="button" aria-label={`Remove subject filter: ${activeSubject}`}
+                onClick={() => {
+                  update({ subject: "" });
+                  document.getElementById("vault-result-count")?.focus();
+                }}>
+                <span>{activeSubject}</span><X aria-hidden="true" />
+              </button>
+            )}
+            {type && (
+              <button type="button" aria-label={`Remove format filter: ${activeFormat}`}
+                onClick={() => {
+                  update({ type: "" });
+                  document.getElementById("vault-result-count")?.focus();
+                }}>
+                <span>{activeFormat}</span><X aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className={s.resetFilters} onClick={() => {
+              setDraft(null);
+              reset();
+              input.current?.focus();
+            }}>
+              Clear all
+            </button>
+          </div>
+        )}
+        {view !== "constellation" && (
+          <label className={s.sort}>
+            <ArrowDownWideNarrow aria-hidden="true" />
+            <select
+              aria-label="Sort displayed resources"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as VaultSort)}
+            >
+              {Object.entries(sortOptions).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {value === "default" && ai && !fallback ? "Relevance" : label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
         )}
       </div>
       {!loading && (failed || count === 0) && (

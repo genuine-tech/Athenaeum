@@ -12,6 +12,8 @@
   overflow: hidden;
 }
 .card {
+  position: relative;
+  --cover-height: 112px;
   display: flex;
   flex-direction: column;
   transition:
@@ -24,9 +26,12 @@
   border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
   box-shadow: 0 8px 24px #0001;
 }
-.cover {
+.cover, .format {
   --paper: #39241e;
   --print: #ffb47f;
+}
+.cover {
+  flex: none;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -36,7 +41,7 @@
   justify-content: space-between;
   background: var(--paper);
   color: var(--print);
-  height: 98px;
+  height: var(--cover-height, 98px);
   padding: 19px 22px;
   font:
     600 11px/1.5 "JetBrains Mono",
@@ -45,24 +50,24 @@
   text-transform: uppercase;
   border-bottom: 1px solid var(--line);
 }
-.cover[data-plate="1"],
-.cover[data-plate="5"] {
+:is(.cover, .format)[data-plate="1"],
+:is(.cover, .format)[data-plate="5"] {
   --paper: #172d33;
   --print: #8ed6ca;
 }
-.cover[data-plate="2"] {
+:is(.cover, .format)[data-plate="2"] {
   --paper: #29233f;
   --print: #cab5ff;
 }
-.cover[data-plate="3"] {
+:is(.cover, .format)[data-plate="3"] {
   --paper: #182b46;
   --print: #95c5ff;
 }
-.cover[data-plate="4"] {
+:is(.cover, .format)[data-plate="4"] {
   --paper: #392330;
   --print: #ffaccb;
 }
-.cover[data-plate="6"] {
+:is(.cover, .format)[data-plate="6"] {
   --paper: #323020;
   --print: #edcf83;
 }
@@ -109,18 +114,18 @@
 }
 .body h3,
 .dialog h2 {
-  font: normal 27px/1.16 var(--display-font);
+  font: normal clamp(23px, 1.82vw, 27px)/1.16 var(--display-font);
   letter-spacing: -0.035em;
   margin: 7px 0 0;
   overflow-wrap: anywhere;
 }
-.body h3,
 .summary {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+.body h3 { text-wrap: pretty; }
 .body h3:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -160,8 +165,11 @@
   -webkit-line-clamp: 3;
 }
 .tableTitle {
+  display: block;
   color: var(--ink);
-  font-weight: 650;
+  font: 400 21px/1.25 var(--display-font);
+  letter-spacing: -.025em;
+  margin-top: 4px;
 }
 .tableTitle:hover {
   color: var(--accent);
@@ -376,7 +384,7 @@
     gap: 18px;
   }
   .cover {
-    height: 86px;
+    height: var(--cover-height, 86px);
     padding: 16px 18px;
   }
   .body {
@@ -401,4 +409,182 @@
   .content {
     padding: 18px;
   }
+}
+
+.table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.table :is(th,td) {
+  text-align: left;
+  padding: 17px 12px;
+  font-weight: 400;
+}
+.table tr > :where(:first-child) { padding-left: 22px; }
+.table tr > :where(:last-child) { padding-right: 18px; text-align: right; }
+.table thead th {
+  font: 600 11px/1.4 "JetBrains Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  background: color-mix(in srgb, var(--ink) 4%, var(--panel));
+}
+.table tbody :is(td, th) { border-top: 1px solid var(--line); }
+.table tbody th { overflow-wrap: anywhere; }
+.table td { white-space: nowrap; width: 1%; }
+.table tbody tr:is(:hover,:focus-within) {
+  background: color-mix(in srgb, var(--accent) 4%, var(--panel));
+}
+.format, .voteCount, .tools, .tools > * {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.table svg { width: 16px; height: 16px; }
+.format svg { color: var(--print); }
+:global([data-theme="light"]) .format svg { color: var(--paper); }
+.tools { gap: 0; }
+.tools > * {
+  justify-content: center;
+  cursor: pointer;
+  min-width: 42px;
+  min-height: 44px;
+  border-radius: 9px;
+}
+.tools svg { width: 18px; height: 18px; }
+.tools > :nth-child(2), .tools > :hover { color: var(--accent); }
+.tools > :hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.mobileLabel { display: none; }
+.table :is(button,a):focus-visible, .card footer :is(button,a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 1000px) {
+  .table, .table tbody { display: block; }
+  .table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 9px 12px;
+    padding: 18px 18px 9px;
+  }
+  .table tbody tr + tr { border-top: 1px solid var(--line); }
+  .table tbody tr > :is(td,th) {
+    border: 0;
+    padding: 0;
+    width: auto;
+    font-size: 12px;
+  }
+  .table tbody tr > th, .table tbody tr > td:last-child {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .table td:nth-child(3), .voteCount { justify-self: end; }
+  .table td:nth-child(3) { text-align: right; }
+  .tableSummary, .tableMatch { max-width: none; }
+  .mobileLabel { display: inline; }
+  .tools { gap: 12px; font-weight: 650; }
+  .tools > :last-child { margin-left: auto; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .engraving { transition: transform .36s ease-out; }
+  .card:hover .engraving { transform: scale(1.08) rotate(3deg); }
+}
+
+/* The cover shares the footer button's action and keyboard stop. */
+.quickPreview::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--cover-height);
+  border-radius: 17px 17px 0 0;
+  cursor: zoom-in;
+}
+.card footer .quickPreview {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.quickPreview:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+.card .cover::after {
+  content: "Preview";
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  padding: 5px 10px;
+  background: var(--paper);
+  color: var(--print);
+  border: 1px solid color-mix(in srgb, var(--print) 45%, transparent);
+  border-radius: 7px;
+  letter-spacing: .02em;
+  text-transform: none;
+  opacity: 0;
+}
+.card:has(.quickPreview:is(:hover,:focus-visible)) .cover::after { opacity: 1; }
+.dialog:has(.pager) {
+  /* Keep the pager under the pointer even when the next summary is shorter. */
+  margin-block-start: max(6dvh, calc((100dvh - 860px) / 2));
+}
+.dialogInner { max-height: min(88dvh, 860px); }
+.dialog header, .dialog footer { flex: none; }
+.previewLabel { margin-right: auto; }
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 12px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.pager span { min-width: 6ch; text-align: center; }
+.pager button { border: 1px solid var(--line); color: var(--ink); }
+.dialog .pager button[aria-disabled="true"] {
+  opacity: .4;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+.dialog :is(a,button,.content):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.content > .cover { border-radius: 12px; margin-bottom: 18px; }
+.dialog .content > .subject { margin: 0; }
+.dialog .content > h2 + p { margin-top: 8px; }
+@media (max-width: 715px) {
+  .card { --cover-height: 90px; }
+  .dialog header { padding: 6px 8px 6px 14px; gap: 4px; }
+  .pager { gap: 1px; padding-right: 4px; margin-right: 0; font-size: 12px; }
+  .dialog footer a { flex: 1 0 auto; }
+}
+@media (max-width: 420px) {
+  .previewLabel:has(+ .pager) { font-size: 12px; max-width: 9ch; }
+}
+@media (max-height: 530px) {
+  .dialog .content > .cover { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cover::after { transition: opacity .18s ease-out; }
+  .content > .cover { animation: revealCover .18s ease-out; }
+}
+@keyframes revealCover {
+  from { opacity: .4; transform: translateY(4px); }
 }
