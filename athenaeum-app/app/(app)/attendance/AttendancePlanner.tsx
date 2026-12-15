@@ -78,11 +78,15 @@ function ClassCount({
 
 export default function AttendancePlanner({
   courses,
+  initialCourse,
+  initialAttend,
 }: {
+  initialCourse: string;
+  initialAttend: string;
   courses: CourseRecord[];
 }) {
-  const [courseId, setCourseId] = useState("");
-  const [attendInput, setAttendInput] = useState("0");
+  const [courseId, setCourseId] = useState(initialCourse);
+  const [attendInput, setAttendInput] = useState(initialAttend);
   const [missInput, setMissInput] = useState("0");
 
   const course = courses.find((entry) => entry.id === courseId) ?? courses[0];
@@ -123,8 +127,8 @@ export default function AttendancePlanner({
       <header className={styles.header}>
         <h2 id="planner-heading">Attendance planner</h2>
         <p>
-          See how attending or missing upcoming classes affects the{" "}
-          {attendanceTarget}% target.
+          Try a scenario without changing your records. Your target is{" "}
+          {attendanceTarget}%.
         </p>
       </header>
       <div className={styles.workspace}>
@@ -134,7 +138,11 @@ export default function AttendancePlanner({
             <select
               id="attendance-course"
               value={course.id}
-              onChange={(event) => setCourseId(event.currentTarget.value)}
+              onChange={(event) => {
+                setCourseId(event.currentTarget.value);
+                setAttendInput("0");
+                setMissInput("0");
+              }}
             >
               {courses.map((entry) => (
                 <option key={entry.id} value={entry.id}>

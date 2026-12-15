@@ -38,6 +38,14 @@ function AttendanceWorkspace() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const [activeTab, setActiveTab] = useState<"student" | "faculty">("student");
+  const [plan, setPlan] = useState({ id: "", attend: "0", revision: 0 });
+
+  function openPlan(id: string, attend = "0") {
+    const hash = `#${plannerId}`;
+    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    setPlan(previous => ({ id, attend, revision: previous.revision + 1 }));
+  }
+
   const viewingFaculty = canMarkAttendance && activeTab === "faculty";
 
   useEffect(() => {
@@ -142,12 +150,18 @@ function AttendanceWorkspace() {
       ) : !viewingFaculty ? (
         <>
           <AttendanceOverview
+            onPlan={openPlan}
             attended={data.totalAttended}
             total={data.totalConducted}
             subjects={data.subjects}
           />
 
-          <AttendancePlanner courses={data.subjects} />
+          <AttendancePlanner
+            key={plan.revision}
+            courses={data.subjects}
+            initialCourse={plan.id}
+            initialAttend={plan.attend}
+          />
 
           <AttendanceHistory
             isDemo={data.isDemo}
