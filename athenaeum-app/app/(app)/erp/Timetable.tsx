@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarDays,
+  LibraryBig,
   MapPin,
   UserRound,
 } from "lucide-react";
@@ -43,6 +44,7 @@ export default function Timetable({
   selected: TimetableDayName;
   onDayChange: (day: TimetableDayName) => void;
 }) {
+  const counts = new Map(timetable.map(({ day, slots }) => [day, slots.length]));
   const slots = timetable.find((day) => day.day === selected)?.slots ?? [];
   const sessions = slots
     .map((slot) => ({ slot, time: readTimeRange(slot.time) }))
@@ -57,11 +59,18 @@ export default function Timetable({
           <button
             key={day}
             type="button"
+            aria-label={day}
+            aria-describedby={`sessions-${day}`}
             aria-pressed={selected === day}
             aria-controls="timetable-agenda"
             onClick={() => onDayChange(day)}
           >
             {day}
+            <span id={`sessions-${day}`}>
+              {counts.get(day)
+                ? `${counts.get(day)} ${counts.get(day) === 1 ? "session" : "sessions"}`
+                : "No classes"}
+            </span>
           </button>
         ))}
       </div>
@@ -141,17 +150,28 @@ export default function Timetable({
                     )}
                   </div>
                 </div>
-                <Link
-                  className={styles.notes}
-                  href={{
-                    pathname: "/browse",
-                    query: { search: slot.subject },
-                  }}
-                >
-                  <BookOpen aria-hidden="true" />
-                  Find notes<span className="sr-only"> for {slot.subject}</span>
-                  <ArrowUpRight aria-hidden="true" />
-                </Link>
+                <div className={styles.resources}>
+                  {slot.code?.trim() && (
+                    <a
+                      className={styles.notes}
+                      href={`#library?course=${encodeURIComponent(slot.code.trim())}`}
+                    >
+                      <LibraryBig aria-hidden="true" />
+                      Find books<span className="sr-only"> for {slot.subject}</span>
+                    </a>
+                  )}
+                  <Link
+                    className={styles.notes}
+                    href={{
+                      pathname: "/browse",
+                      query: { search: slot.subject },
+                    }}
+                  >
+                    <BookOpen aria-hidden="true" />
+                    Find notes<span className="sr-only"> for {slot.subject}</span>
+                    <ArrowUpRight aria-hidden="true" />
+                  </Link>
+                </div>
               </li>
             ))}
           </ol>

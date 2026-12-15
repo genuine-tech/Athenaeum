@@ -14,12 +14,22 @@
 }
 
 .days button {
-  min-height: 44px;
+  min-height: 62px;
+  padding: 7px 2px;
+  overflow-wrap: anywhere;
   border-radius: 8px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;
+}
+
+.days button span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .days button:hover {
@@ -200,6 +210,22 @@
   color: var(--accent);
 }
 
+.resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resources a:first-child:not(:only-child) {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+.resources a:first-child:not(:only-child):hover {
+  border-color: var(--accent);
+}
+
 .notes {
   display: inline-flex;
   align-items: center;
@@ -240,6 +266,11 @@
   font-size: 15px;
 }
 
+@media (min-width: 621px) and (max-width: 1150px) {
+  .resources { flex-direction: column; gap: 2px; padding-block: 8px; }
+  .resources a { width: 100%; }
+}
+
 @media (max-width: 620px) {
   .days {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -268,9 +299,25 @@
     padding-bottom: 8px;
   }
 
-  .notes {
+  .resources {
     grid-column: 2;
     margin-bottom: 14px;
+  }
+
+  .notes {
+    padding: 0 6px;
+    font-size: 12px;
     background: transparent;
   }
+}
+
+@media (max-width: 408px) {
+  .timeBand { grid-row: auto; }
+  .resources { grid-column: 1 / -1; }
+  .notes { flex: 1; }
+}
+
+@media (max-width: 355px) {
+  .days button { font-size: 12px; }
+  .notes svg:last-child { display: none; }
 }
