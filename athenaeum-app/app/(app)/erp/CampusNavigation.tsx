@@ -31,6 +31,7 @@ function subscribeToFragment(update: () => void) {
 
 function currentSection(): Section {
   const fragment = window.location.hash.slice(1);
+  if (fragment.startsWith("library?")) return "library";
   return Object.hasOwn(sections, fragment)
     ? (fragment as Section)
     : "timetable";

@@ -9,6 +9,7 @@ import { campusRequest } from "@/lib/campus-request";
 import { Loader2 } from "lucide-react";
 import { CampusWorkspace, useCampusSection } from "./CampusNavigation";
 import styles from "./campus.module.css";
+import { useLibraryCourse } from "./CourseShelf";
 import LibraryAccount from "./LibraryAccount";
 import DigitalLibrary, {
   useLibrarySession,
@@ -50,6 +51,17 @@ function Records({ account }: { account?: string }) {
   const activeTab = useCampusSection();
   const documentKind = activeTab === "hall-ticket" ? "hall-ticket" : activeTab === "fees" ? "fee-statement" : null;
   const sectionHeading = useRef<HTMLHeadingElement>(null);
+  const course = useLibraryCourse();
+  const previousTab = useRef(activeTab);
+  const previousCourse = useRef(course);
+  useEffect(() => {
+    if (!course && (activeTab !== previousTab.current || previousCourse.current)) {
+      sectionHeading.current?.focus({ preventScroll: true });
+      sectionHeading.current?.scrollIntoView({ block: "start" });
+    }
+    previousTab.current = activeTab;
+    previousCourse.current = course;
+  }, [activeTab, course]);
 
   // Timetable active day
   const [activeDay, setActiveDay] = useState<TimetableDayName>("Monday");
@@ -102,7 +114,7 @@ function Records({ account }: { account?: string }) {
           onSaved={() => setAttempt(previous => previous + 1)} />
       )}
       {activeTab === "library" && account ? (
-        <LibraryAccount account={account} />
+        <LibraryAccount course={course} account={account} />
       ) : documentKind && account ? (
         <IssuedDocument key={documentKind} kind={documentKind} account={account} />
       ) : loading ? (
@@ -152,7 +164,7 @@ function Records({ account }: { account?: string }) {
       ) : activeTab === "hall-ticket" ? (
         <HallTicket record={data.hallTicket} />
       ) : activeTab === "library" ? (
-        <DigitalLibrary records={data.library} session={library} />
+        <DigitalLibrary key={course} course={course} records={data.library} session={library} />
       ) : activeTab === "fees" && data.fees ? (
         <Fees records={data.fees} />
       ) : (

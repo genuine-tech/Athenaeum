@@ -160,6 +160,7 @@
 }
 
 .content > h2 {
+  scroll-margin-top: 96px;
   margin-bottom: 15px;
   color: var(--ink);
   font: 400 clamp(27px, 3.4vw, 37px)/1.15 var(--display-font);
