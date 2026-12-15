@@ -6,7 +6,8 @@ import {
   ArrowUpRight,
   BriefcaseBusiness,
   CalendarCheck,
-  ChevronDown,
+  Landmark,
+  RotateCcw,
   Download,
   GraduationCap,
   Loader2,
@@ -84,20 +85,94 @@ const sampleMetrics = [
   { label: "Vault uploads", value: "3" },
 ];
 
-function downloadSampleId() {
-  downloadText("athenaeum-sample-id.txt", [
-    "Athenaeum sample ID",
-    "Example card for demonstration",
-    "",
-    "Name  Sample Student",
-    "Roll number  21CS042",
-    "Department  Computer Engineering",
-    "Semester  5",
-  ]);
+const example: Profile = {
+  id: "sample",
+  full_name: "Sample Student",
+  role: "student",
+  department: "Computer Engineering",
+  semester: 5,
+};
+
+function SampleProfile() {
+  const [card, setCard] = useState(example);
+  const [revision, reset] = useState(0);
+  const [notice, setNotice] = useState("");
+  const preview = useRef<HTMLHeadingElement>(null);
+  const showUpdate = useRef(false);
+
+  useEffect(() => {
+    if (!showUpdate.current) return;
+    showUpdate.current = false;
+    preview.current?.focus({ preventScroll: true });
+    preview.current?.closest("section")?.scrollIntoView({ block: "nearest" });
+  }, [card]);
+
+  function download() {
+    downloadText("athenaeum-sample-id.txt", [
+      "Athenaeum sample ID",
+      "For demonstration only. Not an official ID.",
+      "",
+      `Name  ${card.full_name}`,
+      "Roll number  21CS042",
+      `Department  ${card.department || "Not set"}`,
+      `Semester  ${card.semester ?? "Not set"}`,
+    ]);
+    setNotice("Download started for the displayed sample card.");
+  }
+
+  return (
+    <div className={styles.workspace}>
+      <section className={styles.cardPanel} aria-label="Sample student card">
+        <div className={styles.card}>
+          <div className={styles.cardBrand}>
+            <Landmark aria-hidden="true" /> Athenaeum
+            <span>Sample ID</span>
+          </div>
+          <svg className={styles.campus} aria-hidden="true" viewBox="0 0 260 150" fill="none" stroke="currentColor">
+            <circle cx="135" cy="87" r="74" />
+            <circle cx="135" cy="87" r="69" />
+            <path d="M8 144H258M20 137H250M26 130H244M33 123H237M34 60H236L135 19Z M49 55H221L135 25Z M34 64H236V71H34Z" />
+            <circle cx="135" cy="43" r="7" />
+            {[44, 77, 110, 143, 176, 209].map(x => (
+              <path key={x} transform={`translate(${x} 72)`}
+                d="M0 0H17V4H0Z M3 4V46H14V4M7 4V46M10 4V46M0 46H17V51H0Z" />
+            ))}
+          </svg>
+          <h2 ref={preview} tabIndex={-1}>
+            <span className="sr-only">Sample ID for </span>{card.full_name}
+          </h2>
+          <p>{card.department || "Department not set"}</p>
+          <dl>
+            <div><dt>Roll number</dt><dd>21CS042</dd></div>
+            <div><dt>Semester</dt><dd>{card.semester ?? "Not set"}</dd></div>
+          </dl>
+        </div>
+        <div className={styles.cardActions}>
+          <button className={styles.secondary} type="button" onClick={download}>
+            <Download aria-hidden="true" /> Download sample ID
+          </button>
+          <button className={styles.secondary} type="button" onClick={() => {
+            setCard(example);
+            reset(n => n + 1);
+            setNotice("Original sample restored.");
+          }}>
+            <RotateCcw aria-hidden="true" /> Reset sample
+          </button>
+        </div>
+        <p role="status" className={styles.feedback}>{notice}</p>
+      </section>
+      <ProfileEditor key={revision} profile={card} sample onSave={async changes => {
+        showUpdate.current = true;
+        setCard(previous => ({ ...previous, ...changes }));
+        setNotice("");
+        return { error: null };
+      }} />
+    </div>
+  );
 }
 
 export default function ProfilePage() {
-  const { user, profile, profileState, retryProfile } = useAuth();
+  const { user, profile, profileState, retryProfile, updateProfile } = useAuth();
   const [signOutResult, setSignOutResult] = useState<{
     error: string | null;
   } | null>(null);
@@ -152,7 +227,7 @@ export default function ProfilePage() {
             email={user?.email}
             headingRef={accountHeading}
           />
-          <ProfileEditor profile={accountProfile} />
+          <ProfileEditor profile={accountProfile} onSave={updateProfile} />
         </div>
       ) : user ? (
         <ProfileRecovery
@@ -180,7 +255,7 @@ export default function ProfilePage() {
             </h2>
             <p>
               {signOutResult?.error ??
-                "Sign in to access your saved profile details."}
+                "Try the sample below, or sign in to edit your own details."}
             </p>
           </div>
           <Link href={profileSignInHref} className={styles.primary}>
@@ -195,6 +270,8 @@ export default function ProfilePage() {
           onResult={(error) => setSignOutResult({ error })}
         />
       )}
+
+      {!user && profileState === "signed-out" && <SampleProfile />}
 
       <nav aria-label="Campus shortcuts" className={styles.shortcuts}>
         <Link href="/attendance">
@@ -214,29 +291,17 @@ export default function ProfilePage() {
       {user ? (
         <AcademicActivity key={user.id} account={user.id} />
       ) : (
-        <details className={styles.sample}>
-          <summary>
-            Sample campus records <ChevronDown aria-hidden="true" />
-          </summary>
-          <div className={styles.sampleBody}>
-            <p>Example academic figures and a sample ID card.</p>
-            <dl className={styles.metrics}>
-              {sampleMetrics.map(({ label, value }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <button
-              className={styles.secondary}
-              type="button"
-              onClick={downloadSampleId}
-            >
-              <Download aria-hidden="true" /> Download sample ID
-            </button>
-          </div>
-        </details>
+        <section className={styles.sample} aria-label="Sample campus records">
+          <h2>Sample campus records</h2>
+          <dl className={styles.metrics}>
+            {sampleMetrics.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
     </div>
   );

@@ -3,7 +3,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Check, ChevronDown, CircleAlert, Loader2, Save } from "lucide-react";
 import {
-  useAuth,
   type Profile,
   type ProfileEdits,
 } from "@/components/providers/AuthProvider";
@@ -18,8 +17,11 @@ const departments = [
 ];
 const standardSemesters = [1, 2, 3, 4, 5, 6, 7, 8];
 
-export function ProfileEditor({ profile }: { profile: Profile }) {
-  const { updateProfile } = useAuth();
+export function ProfileEditor({ profile, sample = false, onSave }: {
+  profile: Profile;
+  sample?: boolean;
+  onSave: (changes: ProfileEdits) => Promise<{ error: string | null }>;
+}) {
   const [draft, setDraft] = useState<
     Partial<Record<"name" | "department" | "semester", string>>
   >({});
@@ -37,10 +39,21 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
   const name = draft.name ?? savedName;
   const department = draft.department ?? savedDepartment;
   const semester = draft.semester ?? savedSemester;
-  const hasChanges =
-    name !== savedName ||
-    department !== savedDepartment ||
-    semester !== savedSemester;
+  const changes: ProfileEdits = {};
+  if (name !== savedName && name.trim() !== savedName)
+    changes.full_name = name.trim();
+  if (department !== savedDepartment && department.trim() !== savedDepartment)
+    changes.department = department.trim() || null;
+  if (semester !== savedSemester)
+    changes.semester = semester ? Number(semester) : null;
+
+  const pending = [
+    { label: "Full name", field: "profile-name", before: savedName, after: changes.full_name },
+    { label: "Department", field: "profile-department", before: savedDepartment, after: changes.department },
+    { label: "Semester", field: "profile-semester", before: savedSemester, after: changes.semester },
+  ].filter(item => item.after !== undefined);
+  const hasChanges = pending.length > 0;
+  const canDiscard = name !== savedName || department !== savedDepartment || semester !== savedSemester;
   const semesters =
     profile.semester !== null && !standardSemesters.includes(profile.semester)
       ? [...standardSemesters, profile.semester].sort((a, b) => a - b)
@@ -70,38 +83,32 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
       return;
     }
 
-    const changes: ProfileEdits = {};
-    if (name !== savedName && nextName !== savedName)
-      changes.full_name = nextName;
-    const nextDepartment = department.trim();
-    if (department !== savedDepartment && nextDepartment !== savedDepartment)
-      changes.department = nextDepartment || null;
-    if (semester !== savedSemester)
-      changes.semester = semester ? Number(semester) : null;
-    if (Object.keys(changes).length === 0) {
-      discard();
-      return;
-    }
-
     setSaving(true);
     setMessage(null);
-    const { error } = await updateProfile(changes);
-    setSaving(false);
-    if (error) {
-      setMessage({ type: "error", text: error });
-    } else {
-      setDraft({});
-      setMessage({ type: "success", text: "Profile saved." });
+    try {
+      const { error } = await onSave(changes);
+      if (error) {
+        setMessage({ type: "error", text: error });
+      } else {
+        setDraft({});
+        setMessage({ type: "success", text: sample ? "Sample card updated." : "Profile saved." });
+      }
+    } catch {
+      setMessage({ type: "error", text: "Couldn’t confirm your changes. Please try again." });
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <section className={styles.editor} aria-labelledby="profile-details-title">
       <div className={styles.sectionHeader}>
-        <h2 id="profile-details-title">Profile details</h2>
-        <p>Update your name, department, and semester.</p>
+        <h2 id="profile-details-title">{sample ? "Edit sample profile" : "Profile details"}</h2>
+        <p>{sample
+          ? "Use fictional details. Changes stay on this page and reset on refresh."
+          : "Your department and semester determine which timetable you see."}</p>
       </div>
-      <form onSubmit={save}>
+      <form onSubmit={save} noValidate autoComplete={sample ? "off" : "on"}>
         <fieldset className={styles.fields} disabled={saving}>
           <legend className="sr-only">Editable profile details</legend>
           <div className={styles.fieldName}>
@@ -110,7 +117,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
               id="profile-name"
               maxLength={100}
               ref={nameField}
-              autoComplete="name"
+              autoComplete={sample ? "off" : "name"}
               value={name}
               onChange={(event) => edit("name", event.target.value)}
               required
@@ -159,6 +166,21 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
           </div>
         </fieldset>
 
+        {hasChanges && (
+          <section className={styles.pending} aria-label="Pending changes">
+            <h3>Review changes</h3>
+            {pending.map(item => (
+              <button key={item.field} type="button" disabled={saving}
+                onClick={() => document.getElementById(item.field)?.focus()}>
+                <strong>{item.label}</strong>
+                <span>{item.before || "Not set"}</span>
+                <span aria-hidden="true">→</span>
+                <span className="sr-only">changes to</span>
+                <span>{item.after || (item.field === "profile-name" ? "Name required" : "Not set")}</span>
+              </button>
+            ))}
+          </section>
+        )}
         <div className={styles.editorFooter}>
           <div className={styles.feedback}>
             <p
@@ -174,7 +196,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
                   <Check aria-hidden="true" /> {message.text}
                 </>
               ) : hasChanges && !message ? (
-                "Unsaved changes"
+                `${pending.length} pending ${pending.length === 1 ? "change" : "changes"}`
               ) : null}
             </p>
             {message?.type === "error" && (
@@ -187,7 +209,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
             <button
               className={styles.secondary}
               type="button"
-              disabled={saving || !hasChanges}
+              disabled={saving || !canDiscard}
               onClick={discard}
             >
               Discard
@@ -205,7 +227,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
               ) : (
                 <Save aria-hidden="true" />
               )}
-              Save changes
+              {sample ? "Update sample" : "Save changes"}
             </button>
           </div>
         </div>
