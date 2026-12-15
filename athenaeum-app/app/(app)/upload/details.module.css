@@ -1,18 +1,22 @@
-.details {
-  border-top: 1px solid var(--line);
-  margin-top: 26px;
-  padding-top: 22px;
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
 }
-
-.details h2 {
-  margin: 0 0 18px;
-  color: var(--ink);
-  font: 400 27px/1.15 var(--display-font);
-  letter-spacing: -0.025em;
+.titleRow button {
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+  margin: -10px 0;
 }
-
+.titleRow button:hover { text-decoration: underline; }
 .fields {
   display: grid;
+  grid-template-columns: minmax(0,1fr);
   gap: 17px;
 }
 
@@ -30,6 +34,8 @@
 }
 
 .control {
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
   position: relative;
   display: grid;
   align-items: center;
@@ -111,7 +117,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
-  min-height: 28px;
+  min-height: 44px;
 }
 
 .version {

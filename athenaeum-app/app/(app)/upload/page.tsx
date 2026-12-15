@@ -1,7 +1,9 @@
 "use client";
 
 import { Suspense, useRef, useState, type RefObject } from "react";
-import { Upload } from "lucide-react";
+import Link from "next/link";
+import { uploadSignInHref } from "@/lib/auth-navigation";
+import { Upload, ArrowRight, LockKeyhole, Check, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { uploadSubjectId } from "@/lib/upload-subject";
 import { uploadTitleFromFile } from "@/lib/upload-file";
@@ -41,15 +43,14 @@ export default function UploadPage() {
   const pageHeading = useRef<HTMLHeadingElement>(null);
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className={styles.page}>
       <header className={styles.intro}>
         <span>Campus library</span>
         <h1 ref={pageHeading} tabIndex={-1}>
           Upload a <em>resource</em>
         </h1>
         <p>
-          Share notes, slides or past papers. Athenaeum will suggest topics and
-          tags.
+          Share notes, slides or past papers with your campus. Athenaeum suggests topics and tags.
         </p>
       </header>
 
@@ -91,6 +92,7 @@ function UploadForm({ linkedSubject, pageHeading }: {
 
   function selectFile(next: File | null) {
     setFile(next);
+    if (!next) setTitleOverride(null);
     setSubmission({ state: "idle" });
   }
 
@@ -198,56 +200,86 @@ function UploadForm({ linkedSubject, pageHeading }: {
   return (
     <>
       {submission.state === "saved" ? (
-        <div className="glass-panel">
+        <div className={styles.receiptPanel}>
           <UploadReceipt
             upload={submission.upload}
             onUploadAnother={() => {
               setSubmission({ state: "idle" });
-              pageHeading.current?.focus();
+              requestAnimationFrame(() => pageHeading.current?.focus());
             }}
           />
         </div>
       ) : (
         <form
-          className="glass-panel p-4 sm:p-8"
+          className={styles.workflow}
           onSubmit={(event) => {
             event.preventDefault();
             void handleUpload();
           }}
         >
-          <FilePicker file={file} disabled={uploading} onChange={selectFile} />
+          {!user && (
+            <div className={styles.guest}>
+              <LockKeyhole aria-hidden="true" />
+              <p><strong>Sign in to upload.</strong> Files selected as a guest won’t carry over.</p>
+              <Link href={uploadSignInHref(chosenSubject ?? linkedSubject)}>Sign in <ArrowRight /></Link>
+            </div>
+          )}
+          <div className={styles.files}>
+            <h2><span>{file ? <Check aria-label="Selected" /> : "01"}</span>Resource file</h2>
+            <FilePicker file={file} disabled={uploading} onChange={selectFile} />
+            <p className={styles.note}>
+              <Sparkles aria-hidden="true" />
+              {file
+                ? "Check the file and title before submitting. Classification starts after upload."
+                : "Choose one file. Its name will become the suggested title."}
+            </p>
+          </div>
+          <div className={styles.metadata}>
+            <ResourceDetails
+              title={title}
+              restoreTitle={file && titleOverride !== null && title !== uploadTitleFromFile(file.name)
+                ? () => setTitleOverride(null) : undefined}
+              subjectId={subjectId}
+              linkedSubject={suggestedSubject}
+              subjects={subjects}
+              versionId={supersedesResourceId}
+              disabled={uploading}
+              onRetrySubjects={retrySubjects}
+              onTitleChange={setTitleOverride}
+              onSubjectChange={(value) => {
+                setChosenSubject(value);
+                setSupersedesResourceId("");
+              }}
+              onVersionChange={setSupersedesResourceId}
+            />
 
-          <ResourceDetails
-            title={title}
-            subjectId={subjectId}
-            linkedSubject={suggestedSubject}
-            subjects={subjects}
-            versionId={supersedesResourceId}
-            disabled={uploading}
-            onRetrySubjects={retrySubjects}
-            onTitleChange={setTitleOverride}
-            onSubjectChange={(value) => {
-              setChosenSubject(value);
-              setSupersedesResourceId("");
-            }}
-            onVersionChange={setSupersedesResourceId}
-          />
+            <UploadFeedback
+              progress={submission.state === "uploading" ? submission.progress : null}
+              problem={submission.state === "error" ? submission.problem : null}
+              signInSubject={chosenSubject ?? linkedSubject}
+            />
 
-          <UploadFeedback
-            progress={submission.state === "uploading" ? submission.progress : null}
-            problem={submission.state === "error" ? submission.problem : null}
-            signInSubject={chosenSubject ?? linkedSubject}
-          />
-
-          <button
-            type="submit"
-            disabled={!file || !title.trim() || subjectLoading}
-            aria-disabled={uploading || undefined}
-            className={`btn-glass-primary w-full min-h-11 py-3 mt-6 text-sm flex items-center justify-center gap-2 ${feedbackStyles.submit}`}
-          >
-            <Upload className="w-4 h-4" aria-hidden="true" />
-            {uploading ? "Uploading..." : "Upload & classify"}
-          </button>
+            {user ? (
+              <button
+                type="submit"
+                disabled={!file || !title.trim() || subjectLoading || uploading}
+                aria-disabled={uploading || undefined}
+                className={feedbackStyles.submit}
+              >
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                {uploading ? "Uploading..." : "Upload & classify"}
+              </button>
+            ) : (
+              <Link className={feedbackStyles.submit} href={uploadSignInHref(chosenSubject ?? linkedSubject)}>
+                Sign in to upload <ArrowRight aria-hidden="true" />
+              </Link>
+            )}
+            {user && !uploading && (!file || !title.trim() || subjectLoading) && (
+              <p className={styles.reason} role="status">
+                {!file ? "Choose a file to continue." : !title.trim() ? "Enter a resource title." : "Checking your subject…"}
+              </p>
+            )}
+          </div>
         </form>
       )}
     </>

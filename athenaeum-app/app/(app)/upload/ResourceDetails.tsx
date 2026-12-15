@@ -16,6 +16,7 @@ type Options<T> =
   { state: "loading" } | { state: "error" } | { state: "ready"; items: T[] };
 
 type Props = {
+  restoreTitle?: () => void;
   title: string;
   subjectId: string;
   linkedSubject: string;
@@ -29,6 +30,7 @@ type Props = {
 };
 
 export default function ResourceDetails({
+  restoreTitle,
   title,
   subjectId,
   linkedSubject,
@@ -101,7 +103,7 @@ export default function ResourceDetails({
               ? "Subject selected from your link. You can change it."
               : "The linked subject is no longer listed. Choose one or use automatic detection."
           : subjectChoices.length
-            ? "Choose a subject or let Athenaeum detect it from the file."
+            ? "Choose a course or let Athenaeum identify it."
             : "No subjects are listed yet. Athenaeum will try to detect the subject.";
   const versionHelp =
     !account ? "Sign in to choose a previous upload."
@@ -120,10 +122,15 @@ export default function ResourceDetails({
       className={styles.details}
       aria-labelledby="resource-details-heading"
     >
-      <h2 id="resource-details-heading">Resource details</h2>
+      <h2 id="resource-details-heading"><span>02</span>Resource details</h2>
       <div className={styles.fields}>
         <div className={styles.field}>
-          <label htmlFor="resource-title">Title</label>
+          <div className={styles.titleRow}>
+            <label htmlFor="resource-title">Title</label>
+            {restoreTitle && (
+              <button type="button" disabled={disabled} onClick={restoreTitle}>Use file name</button>
+            )}
+          </div>
           <div className={styles.control}>
             <Type aria-hidden="true" />
             <input
