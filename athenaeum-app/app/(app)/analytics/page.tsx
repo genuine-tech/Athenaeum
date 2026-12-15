@@ -66,12 +66,12 @@ export default function AnalyticsPage() {
       <header className={styles.masthead}>
         <div>
           <h1>Campus <em>analytics</em></h1>
-          <p>Resource Vault activity and subject coverage.</p>
+          <p>Explore published materials and find subjects that need more resources.</p>
         </div>
         {(hasResources || isStaff) && (
           <div className={styles.mastheadActions}>
             {hasResources && (
-              <Link className={styles.secondary} href="/upload">
+              <Link className={styles.primary} href="/upload">
                 <Upload aria-hidden="true" /> Upload a resource
               </Link>
             )}
@@ -84,7 +84,8 @@ export default function AnalyticsPage() {
 
       {data && (
         <>
-          <div className={formatStyles.layout} data-empty={data.totalResources === 0}>
+          <div className={formatStyles.layout} data-empty={data.totalResources === 0}
+            data-paired={data.readyResources > 0 && !!data.subjectBreakdown?.length}>
             {data.totalResources === 0 && (
               <section className={styles.starter} aria-labelledby="analytics-first-upload">
                 <div className={styles.starterIcon} aria-hidden="true"><Upload /></div>
@@ -100,7 +101,7 @@ export default function AnalyticsPage() {
                 </div>
               </section>
             )}
-            <ResourceFormats readyResources={data.readyResources} distribution={data.typeDistribution} />
+            <ResourceFormats readyResources={data.readyResources} distribution={data.typeDistribution} subjects={data.subjectBreakdown} />
           </div>
           <CoverageGaps gaps={data.coverageGaps} totalSubjects={data.totalSubjects} />
         </>
