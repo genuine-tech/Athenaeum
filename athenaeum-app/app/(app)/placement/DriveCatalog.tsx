@@ -12,6 +12,9 @@ import {
   X,
 } from "lucide-react";
 import {
+  compareDeadlines,
+  matchesRequirements,
+  parseCgpa,
   getDriveAvailability,
   isDriveOpen,
   type PlacementDrive,
@@ -47,6 +50,7 @@ interface DriveCatalogProps {
   applyingDriveId: string | null;
   isDemo: boolean;
   canApply: boolean;
+  onTrack: (id: string) => void;
   onApply: (drive: PlacementDrive) => void;
   onPrepare: (company: string, role: string) => void;
 }
@@ -57,6 +61,7 @@ export function DriveCatalog({
   applyingDriveId,
   isDemo,
   canApply,
+  onTrack,
   onApply,
   onPrepare,
 }: DriveCatalogProps) {
@@ -67,7 +72,13 @@ export function DriveCatalog({
   }, [review]);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("all");
-  const [openOnly, setOpenOnly] = useState(false);
+  const [scope, setScope] = useState("all");
+  const [branch, setBranch] = useState("");
+  const [cgpa, setCgpa] = useState("");
+  const score = parseCgpa(cgpa);
+  const invalidScore = Number.isNaN(score);
+  const branches = [...new Set(drives.flatMap(drive => drive.eligible_branches))].sort();
+
   const [now, setNow] = useState(() => Date.now());
   const searchInput = useRef<HTMLInputElement>(null);
 
@@ -86,7 +97,6 @@ export function DriveCatalog({
     return () => window.clearTimeout(timer);
   }, [drives, now]);
 
-  const openCount = drives.filter((drive) => isDriveOpen(drive, now)).length;
   const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const availableTypes = [
     ...driveTypes,
@@ -94,9 +104,9 @@ export function DriveCatalog({
       .filter((value) => !driveTypes.some((item) => item.value === value))
       .map((value) => ({ value, label: value.replaceAll("_", " ") })),
   ];
-  const filtered = drives.filter((drive) => {
+  const matches = drives.filter((drive) => {
     if (type !== "all" && drive.employment_type !== type) return false;
-    if (openOnly && !isDriveOpen(drive, now)) return false;
+    if (!matchesRequirements(drive, branch, invalidScore ? null : score)) return false;
     const searchable = [
       drive.company_name,
       drive.role,
@@ -106,13 +116,22 @@ export function DriveCatalog({
       .join(" ")
       .toLowerCase();
     return terms.every((term) => searchable.includes(term));
-  });
-  const hasFilters = terms.length > 0 || type !== "all" || openOnly;
+  }).sort((a, b) => compareDeadlines(a, b, now));
+  const available = matches.filter(drive => isDriveOpen(drive, now));
+  const scopes = [
+    { value: "all", label: "All drives", items: matches },
+    { value: "open", label: "Open", items: available },
+    { value: "new", label: "Open · not applied", items: available.filter(drive => !appliedDriveIds.has(drive.id)) },
+  ];
+  const filtered = scopes.find(item => item.value === scope)?.items ?? matches;
+  const hasFilters = terms.length > 0 || type !== "all" || scope !== "all" || branch || cgpa;
 
   function clearFilters() {
     setSearch("");
     setType("all");
-    setOpenOnly(false);
+    setScope("all");
+    setBranch("");
+    setCgpa("");
     searchInput.current?.focus();
   }
 
@@ -123,6 +142,17 @@ export function DriveCatalog({
         role="search"
         aria-label="Search recruitment drives"
       >
+        <div className={styles.finder}>
+          <h2>Find a drive</h2>
+          <div role="group" aria-label="Drive availability" className={styles.scopes}>
+            {scopes.map(item => (
+              <button key={item.value} type="button" aria-pressed={scope === item.value}
+                onClick={() => setScope(item.value)}>
+                {item.label} <span>{item.items.length}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className={styles.search}>
           <Search aria-hidden="true" />
           <input
@@ -161,14 +191,30 @@ export function DriveCatalog({
             </select>
             <ChevronDown aria-hidden="true" />
           </label>
-          <label className={styles.openFilter}>
-            <input
-              type="checkbox"
-              checked={openOnly}
-              onChange={(event) => setOpenOnly(event.target.checked)}
-            />
-            Open only
+          <label className={styles.typeFilter}>
+            <span className="sr-only">Your branch</span>
+            <select value={branch} onChange={event => setBranch(event.currentTarget.value)}>
+              <option value="">All branches</option>
+              {branches.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+            <ChevronDown aria-hidden="true" />
           </label>
+          <label className={styles.score}>
+            <span>CGPA</span>
+            <input type="text" inputMode="decimal" autoComplete="off"
+              aria-label="Your CGPA" placeholder="0–10" value={cgpa}
+              aria-invalid={invalidScore} aria-describedby="criteria-note"
+              onChange={event => setCgpa(event.currentTarget.value)} />
+          </label>
+        </div>
+        <div className={styles.hint}>
+          <p id="criteria-note" role={invalidScore ? "alert" : undefined}>
+            {invalidScore ? "Enter a CGPA from 0 to 10. The CGPA filter is off."
+              : branch || score !== null
+                ? "Only drives listing matching requirements are shown. Check the full criteria before applying."
+                : "Filter by your branch and CGPA, or leave both blank to browse."}
+          </p>
+          {hasFilters && <button type="button" onClick={clearFilters}>Clear filters</button>}
         </div>
       </div>
 
@@ -177,7 +223,7 @@ export function DriveCatalog({
         <p role="status">
           {filtered.length} of {drives.length}{" "}
           {drives.length === 1 ? "drive" : "drives"}{" "}
-          <span aria-hidden="true">·</span> {openCount} open in the catalog
+          <span aria-hidden="true">·</span> Upcoming deadlines first
         </p>
       </div>
 
@@ -284,9 +330,11 @@ export function DriveCatalog({
                       <Sparkles aria-hidden="true" /> Prep
                     </button>
                     {applied ? (
-                      <span className={styles.applied}>
-                        <Check aria-hidden="true" /> Applied
-                      </span>
+                      <button type="button" className={styles.applied}
+                        aria-label={`Track application for ${drive.role} at ${drive.company_name}`}
+                        onClick={() => onTrack(drive.id)}>
+                        <Check aria-hidden="true" /> Applied <ArrowUpRight aria-hidden="true" />
+                      </button>
                     ) : (
                       canApply && open && (
                         <button
@@ -319,15 +367,7 @@ export function DriveCatalog({
               ? "Try a different search or clear your filters."
               : "Check back when recruitment drives are posted."}
           </p>
-          {hasFilters && (
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={clearFilters}
-            >
-              Clear filters
-            </button>
-          )}
+
         </div>
       )}
       {review && (

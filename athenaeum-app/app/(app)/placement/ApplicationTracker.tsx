@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -25,6 +25,8 @@ export interface PlacementApplication {
 }
 
 interface ApplicationTrackerProps {
+  search: string;
+  setSearch: (value: string) => void;
   applications: PlacementApplication[];
   onBrowseDrives: () => void;
   onPrepare: (company: string, role: string) => void;
@@ -42,11 +44,12 @@ function appliedTime(application: PlacementApplication) {
 }
 
 export function ApplicationTracker({
+  search,
+  setSearch,
   applications,
   onBrowseDrives,
   onPrepare,
 }: ApplicationTrackerProps) {
-  const [search, setSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = applications
@@ -142,6 +145,9 @@ export function ApplicationTracker({
               {shown.map(({ application, timestamp, statusLabel }) => (
                 <li key={application.drive_id} className={styles.card}>
                   <article
+                    id={`application-${application.drive_id}`}
+                    tabIndex={-1}
+                    className={placement.receipt}
                     aria-label={`${application.role} at ${application.company_name}`}
                   >
                     <div className={styles.identity}>

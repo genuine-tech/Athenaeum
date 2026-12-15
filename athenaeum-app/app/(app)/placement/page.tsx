@@ -48,6 +48,8 @@ function PlacementLoading() {
 }
 
 function PlacementWorkspace() {
+  const [applicationSearch, setApplicationSearch] = useState("");
+  const receiptTarget = useRef<string | null>(null);
   const { activeView, search } = usePlacementView();
   const { user } = useAuth();
   const [drives, setDrives] = useState<PlacementDrive[]>([]);
@@ -60,9 +62,11 @@ function PlacementWorkspace() {
 
   // Apply Action State
   const [applyingDriveId, setApplyingDriveId] = useState<string | null>(null);
-  const [applyFeedback, setApplyFeedback] = useState<{ message: string; error?: boolean } | null>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const [applyFeedback, setApplyFeedback] = useState<{ message: string; error?: boolean; driveId?: string } | null>(null);
 
   const [coachSession, setCoachSession] = useState<CoachSession | null>(null);
+  const guides = useRef(new Map<string, CoachSession>());
   const coachRequest = useRef<AbortController | null>(null);
   const drivesLink = useRef<HTMLAnchorElement>(null);
   const coachHeading = useRef<HTMLHeadingElement>(null);
@@ -72,6 +76,12 @@ function PlacementWorkspace() {
   useEffect(() => () => coachRequest.current?.abort(), []);
 
   useEffect(() => {
+    if (activeView === "applications" && receiptTarget.current) {
+      const target = document.getElementById(`application-${receiptTarget.current}`);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center" });
+      receiptTarget.current = null;
+    }
     if (activeView === "coach" && focusCoachHeading.current) {
       coachHeading.current?.focus();
       focusCoachHeading.current = false;
@@ -109,6 +119,19 @@ function PlacementWorkspace() {
     void loadPlacement();
     return () => controller.abort();
   }, [loadAttempt, user?.id]);
+
+  function trackApplication(id: string) {
+    setApplicationSearch("");
+    receiptTarget.current = id;
+    openPlacementView("applications");
+  }
+
+  useEffect(() => {
+    if (applyFeedback && feedback.current && !feedback.current.hidden) {
+      feedback.current.focus({ preventScroll: true });
+      feedback.current.scrollIntoView({ block: "center" });
+    }
+  }, [applyFeedback]);
 
   const handleApply = async (drive: PlacementDrive) => {
     if (!canApply || applyingDriveId || applications.some((application) => application.drive_id === drive.id)) return;
@@ -158,6 +181,7 @@ function PlacementWorkspace() {
         next_step: "Sample application for this session",
       } : receipt.application;
       setApplyFeedback({
+        driveId: application.drive_id,
         message: isDemo
           ? `Demo application recorded for ${drive.company_name}.`
           : receipt.created
@@ -201,7 +225,9 @@ function PlacementWorkspace() {
       const result = readPrepResponse(await res.json());
       if (!result) throw new Error("Interview prep response was incomplete");
       if (coachRequest.current === controller && !controller.signal.aborted) {
-        setCoachSession({ target, state: "ready", ...result });
+        const ready: CoachSession = { target, state: "ready", ...result };
+        guides.current.set(prepTargetKey(target), ready);
+        setCoachSession(ready);
       }
     } catch {
       if (coachRequest.current === controller && !controller.signal.aborted) {
@@ -216,7 +242,7 @@ function PlacementWorkspace() {
   function selectPrepTarget(target: PrepTarget) {
     coachRequest.current?.abort();
     coachRequest.current = null;
-    setCoachSession({ target, state: "idle" });
+    setCoachSession(guides.current.get(prepTargetKey(target)) ?? { target, state: "idle" });
   }
 
   function openInterviewPrep(company: string, role: string) {
@@ -226,7 +252,9 @@ function PlacementWorkspace() {
     }
     focusCoachHeading.current = true;
     openPlacementView("coach");
-    void generateInterviewPrep({ company, role });
+    const target = { company, role };
+    if (guides.current.has(prepTargetKey(target))) selectPrepTarget(target);
+    else void generateInterviewPrep(target);
   }
 
   function browseDrives() {
@@ -246,8 +274,15 @@ function PlacementWorkspace() {
       <PlacementNavigation activeView={activeView} search={search} drivesRef={drivesLink} />
 
       {applyFeedback && (
-        <p className={styles.feedback} role={applyFeedback.error ? "alert" : "status"}>
+        <p ref={feedback} hidden={activeView !== "drives"} tabIndex={-1} className={styles.feedback} role={applyFeedback.error ? "alert" : "status"}>
           {applyFeedback.message}
+          {applyFeedback.driveId && (
+            <button type="button" onClick={() => {
+              if (applyFeedback.driveId) trackApplication(applyFeedback.driveId);
+            }}>
+              View application
+            </button>
+          )}
         </p>
       )}
 
@@ -279,6 +314,7 @@ function PlacementWorkspace() {
             applyingDriveId={applyingDriveId}
             isDemo={isDemo}
             canApply={canApply}
+            onTrack={trackApplication}
             onApply={handleApply}
             onPrepare={openInterviewPrep}
           />
@@ -288,6 +324,8 @@ function PlacementWorkspace() {
       {!loading && !loadError && (
         <div hidden={activeView !== "applications"}>
           <ApplicationTracker
+            search={applicationSearch}
+            setSearch={setApplicationSearch}
             applications={applications}
             onBrowseDrives={browseDrives}
             onPrepare={openInterviewPrep}
@@ -295,15 +333,17 @@ function PlacementWorkspace() {
         </div>
       )}
 
-      {!loading && !loadError && activeView === "coach" && (
-        <InterviewCoach
-          targets={[...prepTargets.values()]}
-          session={coachSession}
-          headingRef={coachHeading}
-          onSelect={selectPrepTarget}
-          onGenerate={generateInterviewPrep}
-          onBrowseDrives={browseDrives}
-        />
+      {!loading && !loadError && (
+        <div hidden={activeView !== "coach"}>
+          <InterviewCoach
+            targets={[...prepTargets.values()]}
+            session={coachSession}
+            headingRef={coachHeading}
+            onSelect={selectPrepTarget}
+            onGenerate={generateInterviewPrep}
+            onBrowseDrives={browseDrives}
+          />
+        </div>
       )}
     </div>
   );
