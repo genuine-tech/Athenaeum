@@ -49,6 +49,7 @@ export function UploadFeedback({
               : progress.phase === "sending"
                 ? "Sending your file…"
                 : "File sent. Saving your resource…"}
+            {percent !== undefined && <span>{percent}%</span>}
           </p>
           {percent !== undefined ? (
             <progress className={styles.transferProgress} aria-label="File transfer progress" max={100} value={percent} />
@@ -156,7 +157,7 @@ export function UploadReceipt({
           className={styles.primary}
           href={resourceHref}
         >
-          Open resource <ArrowRight aria-hidden="true" />
+          Open in Study Desk <ArrowRight aria-hidden="true" />
         </Link>
         <button
           className={styles.secondary}

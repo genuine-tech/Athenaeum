@@ -392,3 +392,44 @@
 .progressLabel {
   font-weight: 650;
 }
+.submit {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  width: 100%;
+  margin-top: 24px;
+  border-radius: 12px;
+  background: var(--action);
+  color: var(--action-ink);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.submit svg { width: 18px; height: 18px; }
+.submit:not(:disabled):hover { background: #ffb784; }
+.progressLabel { display: flex; justify-content: space-between; gap: 8px; }
+.progressLabel span { font-variant-numeric: tabular-nums; color: var(--accent); }
+
+.related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.related a {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.related a:hover { border-color: var(--accent); color: var(--accent); }
+.classificationMessage { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.actions > * { min-height: 50px; text-align: center; }
