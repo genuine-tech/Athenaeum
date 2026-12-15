@@ -13,7 +13,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 7. Frontend consistency | Complete | Review primary student and staff journeys, typography, themes, navigation and empty states |
 | 8. Accessibility and performance | Complete | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
 | 9. Release testing | Complete | Automated end-to-end checks on a fresh deployment, permissions, errors and backup recovery |
-| 10. Deployment and handoff | Deployed, checks pending | Verify deployed URL, environment, migration order, operating instructions and demo walkthrough |
+| 10. Deployment and handoff | Deployed; automated release checks pass | Production URL, build, response headers, catalogue, semantic search and signed-out access checks pass. Student and staff account, inbox, hosted upload, device and recovery sign-off remain pending |
 
 ## Scope and dependencies
 
@@ -61,7 +61,7 @@ node --env-file=.env.local scripts/demo/verify-tutor.mjs http://127.0.0.1:3002 -
 
 Gemini produced an AVL summary, six quiz questions and ten DS101 syllabus flashcards. Repeat requests returned the same saved records. With a blank Gemini key in an isolated process, a cached summary remained available, an uncached summary returned 503 and Tutor distinguished related materials from an unavailable answer. This simulated missing configuration, not provider rate limits.
 
-The build, 98 tests, strict lint, TypeScript and 11 routes at mobile and desktop widths passed. The hosted deployment is still open.
+The build, 98 tests, strict lint, TypeScript and 11 routes at mobile and desktop widths passed. The initial hosted deployment had not yet been completed at this phase. See Phase 10 for the release evidence.
 
 ## Phase 4 verification · 13 December 2026
 
@@ -118,14 +118,14 @@ A temporary student uploaded real synthetic DOCX, PPTX, PNG and JPEG files throu
 
 An isolated PGlite restore recovered indexed passages removed after the snapshot and retained role restrictions. No hosted project was restored. Browser checks used simulated staff and email sessions.
 
-## Phase 10 · Production deployment · 14 December 2026
+## Phase 10 · Production deployment · 15 December 2026
 
-[Athenaeum is deployed](https://athenaeum-campus.vercel.app) on Vercel. The first successful production build used the application at `bb590ba`. The [handoff guide](athenaeum-app/docs/production.md) covers environment setup, migration order, exact authentication redirects, release verification, rollback and a demo.
+[Athenaeum is deployed](https://athenaeum-campus.vercel.app) on Vercel. The initial production build used the application at `bb590ba`. The current frontend release was pushed to `main` at `6008b04`, and Vercel reported a successful production deployment. The [handoff guide](athenaeum-app/docs/production.md) covers environment setup, migration order, exact authentication redirects, release verification, rollback and a demo.
 
 Public checks confirmed readiness, 30 published resources across five subjects, guest views for campus records, placement and attendance, and access to the Dijkstra resource. Semantic search ranked that lesson first among 20 distinct results with excerpts and no keyword fallback. Empty search returned 400. Guest requests for academic records, hall tickets, fee statements, inventory and profile activity returned 401.
 
 The live form is capped at 4 MiB for multipart uploads. The 25 MiB self-hosted limit still applies to processing stored documents. The Phase 9 live upload and private-document tests used a local server connected to Supabase. They do not certify the hosted upload pipeline.
 
-The [GitHub-hosted production run](https://github.com/genuine-tech/Athenaeum/actions/runs/49244154595) passed readiness and response headers, signed-out checks, semantic ranking and all eight release groups against the production origin. Linux passed 110 isolated tests. The two Windows-only tests [passed on a separate hosted runner](https://github.com/genuine-tech/Athenaeum/actions/runs/49244297895). The browser tests exercise the live deployment with intercepted authentication, staff records and private-document responses. These results do not verify delivery to a real inbox or a live faculty session.
+The [GitHub-hosted production run](https://github.com/genuine-tech/Athenaeum/actions/runs/49244154595) passed readiness and response headers, signed-out checks, semantic ranking and all eight release groups against the production origin. Linux passed 110 isolated tests. The two Windows-only tests [passed on a separate hosted runner](https://github.com/genuine-tech/Athenaeum/actions/runs/49244297895). The [current main release workflow](https://github.com/genuine-tech/Athenaeum/actions/runs/49505483130) passed live readiness, semantic search, isolated tests and hosted browser journeys at `6008b04`. A second read-only check against the campus domain confirmed response headers, five subjects, 30 published resources, filters, signed-out restrictions and semantic results without keyword fallback. The production build and TypeScript check also passed locally.
 
-Pending sign-off includes confirming both production redirect entries, email delivery and sign-in with authorized student and staff accounts, hosted document and upload behavior, real-device accessibility and hosted recovery arrangements.
+Pending sign-off includes confirming both production redirect entries, email delivery and sign-in with authorized student and staff accounts, hosted document and upload behavior, real-device accessibility and hosted recovery arrangements. The documented upload drill creates temporary Supabase users and briefly public synthetic files and is restricted to an authorized test project. I left it unrun against the project configured in the local environment. Automated browser journeys use intercepted account, staff and email scenarios and do not replace these checks.
