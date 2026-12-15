@@ -167,7 +167,7 @@ export function AnalyticsOverview({
                 "No subjects recorded"
               ) : (
                 <a href="#coverage-gaps">
-                  Below {coverageTarget} ready resources{" "}
+                  {data.coverageGaps.length ? `Below ${coverageTarget} ready resources` : "View coverage"}{" "}
                   <ArrowDown aria-hidden="true" />
                 </a>
               )}

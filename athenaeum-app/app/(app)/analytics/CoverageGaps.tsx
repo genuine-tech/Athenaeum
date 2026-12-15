@@ -93,6 +93,18 @@ export function CoverageGaps({
     setZeroOnly(false);
   }
 
+  if (totalSubjects > 0 && gaps.length === 0) {
+    return (
+      <section className={styles.complete} aria-labelledby="coverage-gaps">
+        <CheckCircle2 aria-hidden="true" />
+        <div>
+          <h2 ref={coverageHeading} tabIndex={-1} id="coverage-gaps">No coverage gaps</h2>
+          <p>{totalSubjects === 1 ? "The recorded subject has" : `All ${number.format(totalSubjects)} subjects have`} at least {coverageTarget} ready resources across all formats.</p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className={styles.coverage} aria-labelledby="coverage-gaps">
       <header className={styles.header}>
@@ -237,19 +249,9 @@ export function CoverageGaps({
         </>
       ) : (
         <div className={styles.empty}>
-          {totalSubjects > 0 ? (
-            <CheckCircle2 aria-hidden="true" />
-          ) : (
-            <BookOpen aria-hidden="true" />
-          )}
-          <h3>
-            {totalSubjects > 0 ? "No coverage gaps" : "No subjects recorded"}
-          </h3>
-          <p>
-            {totalSubjects > 0
-              ? `Every recorded subject has at least ${coverageTarget} ready resources.`
-              : "Coverage will appear once subjects are added."}
-          </p>
+          <BookOpen aria-hidden="true" />
+          <h3>No subjects recorded</h3>
+          <p>Coverage will appear once subjects are added.</p>
         </div>
       )}
     </section>

@@ -281,3 +281,15 @@
     grid-column: auto;
   }
 }
+.complete {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--good) 8%, var(--panel)), var(--panel));
+}
+.complete svg { flex: none; color: var(--good); }
+.complete h2 { font-size: 16px; font-weight: 700; scroll-margin-top: 36px; }
+.complete p { margin-top: 3px; color: var(--muted); font-size: 14px; }
