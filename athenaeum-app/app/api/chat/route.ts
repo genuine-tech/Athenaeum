@@ -1,3 +1,4 @@
+import { messageLimit } from "@/lib/chat-presentation";
 import { GeminiOperationError } from "@/lib/ai/gemini-errors";
 import { keywordMatches } from "../search/semantic/keyword-matches";
 import type { Evidence, Passage } from "@/lib/ai/tutor-evidence";
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    if (message.length > 4000) {
+    if (message.length > messageLimit) {
       return NextResponse.json({ error: "Questions can contain up to 4,000 characters." }, { status: 400 });
     }
     const effectiveSubjectId = subject_id === "all" || subject_id === "" ? null : subject_id ?? null;
@@ -96,6 +97,7 @@ export async function POST(request: NextRequest) {
     let evidence: Evidence[] = [];
     const contextChunks: Passage[] = [];
     let citedResourceIds: string[] = [];
+    const sourceTitles = new Map<string, string>();
 
     try {
       // Step 1: Embed the question
@@ -130,6 +132,7 @@ export async function POST(request: NextRequest) {
         for (const chunk of chunks ?? []) {
           const title = titles.get(chunk.resource_id);
           if (typeof title === "string" && chunk.content?.trim()) {
+            sourceTitles.set(chunk.resource_id, title);
             contextChunks.push({ resourceTitle: title, resourceId: chunk.resource_id, content: chunk.content });
           }
         }
@@ -149,17 +152,15 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       if (request.signal.aborted) return new NextResponse(null, { status: 499 });
       console.warn("Tutor verification failed", error instanceof GeminiOperationError ? error.failure : "retrieval unavailable");
-      const titles = new Map<string, string>();
-      for (const chunk of contextChunks) titles.set(chunk.resourceId, chunk.resourceTitle);
-      if (!titles.size && message.trim().length <= 160) {
+      if (!sourceTitles.size && message.trim().length <= 160) {
         const matches = await keywordMatches(supabase, {
           query: message.trim(), subject_id: effectiveSubjectId, resource_type: null,
         }, request.signal).catch(() => []);
-        for (const row of matches) titles.set(row.id, row.title);
+        for (const row of matches) sourceTitles.set(row.id, row.title);
       }
 
       // Label retrieval separately so a provider outage never looks like a verified answer.
-      const links = [...titles].slice(0, 3);
+      const links = [...sourceTitles].slice(0, 3);
       mode = links.length ? "related" : "unavailable";
       answer = "I couldn't verify an answer right now. Please try again later.";
       if (links.length) {
@@ -213,6 +214,7 @@ export async function POST(request: NextRequest) {
       session_id: sessionId,
       mode,
       evidence,
+      source_titles: Object.fromEntries(citedResourceIds.map(id => [id, sourceTitles.get(id)])),
       answer,
       cited_resource_ids: citedResourceIds,
     });
