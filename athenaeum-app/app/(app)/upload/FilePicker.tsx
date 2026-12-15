@@ -4,6 +4,8 @@ import {
   ArrowUpFromLine,
   ArrowLeftRight,
   CheckCircle2,
+  Eye,
+  X,
   FileText,
   ImageIcon,
   Presentation,
@@ -109,6 +111,54 @@ function Thumbnail({ file }: { file: File }) {
         alt=""
         onError={() => setFailed(file)}
       />
+    </>
+  );
+}
+
+function LocalPreview({ file, disabled }: { file: File; disabled: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [url, setUrl] = useState("");
+  const pdf = file.type === "application/pdf";
+  const image = file.type.startsWith("image/");
+  useEffect(() => {
+    if (!url) return;
+    return () => URL.revokeObjectURL(url);
+  }, [url]);
+  if (!image && (!pdf || !navigator.pdfViewerEnabled)) return null;
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        disabled={disabled}
+        onClick={() => {
+          setUrl(URL.createObjectURL(file));
+          dialog.current?.showModal();
+        }}
+      >
+        <Eye aria-hidden="true" /> Preview
+      </button>
+      <dialog
+        ref={dialog}
+        className={s.preview}
+        aria-label="Local file preview"
+        onClose={() => setUrl("")}
+      >
+        <header>
+          <strong>{file.name}</strong>
+          <button type="button" aria-label="Close preview" onClick={() => dialog.current?.close()}>
+            <X aria-hidden="true" />
+          </button>
+        </header>
+        {url && (pdf ? (
+          <object type="application/pdf" data={url} aria-label="Local PDF">
+            This browser cannot display the PDF. Check it in a PDF reader before uploading.
+          </object>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img alt={file.name} src={url} />
+        ))}
+      </dialog>
     </>
   );
 }
@@ -242,6 +292,7 @@ export default function FilePicker({
               </small>
             </div>
             <div className={s.controls}>
+              <LocalPreview file={file} disabled={disabled} />
               <button
                 type="button"
                 ref={choose}
