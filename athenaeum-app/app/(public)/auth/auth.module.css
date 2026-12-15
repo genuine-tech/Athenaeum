@@ -2,17 +2,16 @@
   width: min(1100px, 89%);
   margin: auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 9%;
-  padding: 50px 0;
+  gap: 6%;
+  padding: clamp(28px, 5vh, 50px) 0;
   color: var(--ink);
 }
 .art {
   text-align: center;
   padding-bottom: 32px;
-  border-right: 1px solid var(--line);
-  padding-right: 9%;
+  padding-inline: 4%;
 }
 .art img {
   width: 100%;
@@ -132,7 +131,7 @@
   font-weight: 750;
 }
 .submit:hover {
-  background: #ffb780;
+  background: color-mix(in srgb, var(--action) 92%, var(--ink));
 }
 .switch {
   text-align: center;
@@ -156,7 +155,7 @@
   .page {
     grid-template-columns: 1fr;
     margin: 0 auto;
-    padding: clamp(36px, 8vh, 75px) 0;
+    padding: 24px 0;
   }
   .account {
     margin: auto;
@@ -191,4 +190,117 @@
   flex-wrap: wrap;
   min-height: 44px;
   margin: -10px 0;
+}
+
+.access {
+  --surface: color-mix(in srgb, var(--bg) 72%, var(--panel));
+  width: min(100%, 490px);
+  min-width: 0;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.access h1 {
+  margin: 23px 0 8px;
+  font-size: clamp(33px, 3.45vw, 48px);
+  text-wrap: balance;
+}
+
+.modes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+
+.modes button {
+  flex: 1 1 0;
+  padding: 5px 4px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1.25;
+}
+
+.modes button:hover { color: var(--ink); }
+.modes button[aria-pressed="true"] {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--accent);
+  box-shadow: 0 2px 5px #0001;
+}
+
+.access .fields { margin: 22px 0 0; gap: 17px; }
+.entry { position: relative; margin-top: 6px; }
+.entry > svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  width: 17px;
+  height: 17px;
+}
+.entry:focus-within > svg, .password button:hover { color: var(--accent); }
+.entry input {
+  padding-left: 42px;
+  margin: 0;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.entry input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.entry input[aria-invalid="true"] { border-color: var(--danger); }
+.password button { border-radius: 8px; }
+.access .error, .requirement, .failure {
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 7px;
+}
+.failure, .requirement {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.failure {
+  padding: 12px;
+  margin: 0;
+  color: var(--danger);
+  border-inline-start: 3px solid currentColor;
+  border-radius: 6px;
+  background: var(--surface);
+}
+.requirement { color: var(--muted); }
+.requirement svg { width: 15px; height: 15px; }
+.requirement[data-met=true] { color: #85dbaf; }
+:global([data-theme="light"]) .requirement[data-met=true] { color: #176447; }
+.access .submit { width: 100%; border-radius: 10px; }
+.access .envelope { width: 44px; height: 44px; color: var(--accent); }
+.help { margin: 15px 0 22px; font-size: 14px; color: var(--muted); }
+.help ~ .accountLink { display: flex; margin: 10px auto 0; }
+.access strong { color: var(--ink); }
+
+@media (max-width: 800px) {
+  .page { width: min(92%, 490px); }
+  .access h1 { font-size: clamp(32px, 8vw, 40px); }
+}
+@media (max-width: 390px) {
+  .access { padding: 16px; border-radius: 16px; }
+  .modes button, .accountLink { font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .modes button, .access .submit {
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  }
 }
