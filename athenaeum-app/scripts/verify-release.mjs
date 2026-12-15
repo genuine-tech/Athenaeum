@@ -18,6 +18,17 @@ async function check(path, status = 200, body) {
   return data;
 }
 
+const probe = await fetch(new URL("/api/health", base), {
+  redirect: "error", signal: AbortSignal.timeout(20000),
+});
+assert.equal(probe.status, 200, "Service is not ready");
+assert.deepEqual(await probe.json(), { ready: true });
+assert.match(probe.headers.get("cache-control") || "", /no-store/i);
+assert.equal(probe.headers.get("x-content-type-options"), "nosniff");
+assert.equal(probe.headers.get("x-frame-options"), "SAMEORIGIN");
+assert.equal(probe.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+console.log("Readiness, cache policy and browser protections passed");
+
 const { subjects } = await check("subjects");
 const { resources, total } = await check("resources");
 const overview = await check("analytics/overview");
