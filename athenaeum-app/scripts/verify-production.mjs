@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const origin = "https://athenaeum-genuine-tech.vercel.app";
+const origin = "https://athenaeum-campus.vercel.app";
 for (const path of ["/api/health", "/", "/browse", "/auth/reset", "/profile"]) {
   const response = await fetch(origin + path, {
     redirect: "error",

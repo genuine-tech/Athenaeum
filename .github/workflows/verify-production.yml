@@ -21,7 +21,7 @@ jobs:
       run:
         working-directory: athenaeum-app
     env:
-      APP_URL: https://athenaeum-genuine-tech.vercel.app
+      APP_URL: https://athenaeum-campus.vercel.app
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1,7 +1,7 @@
 # 🏛️ ATHENAEUM
 ### Centralized Academic Resource Management & Institutional Intelligence Platform
 
-[Open Athenaeum](https://athenaeum-genuine-tech.vercel.app) · [Deployment guide and demo walkthrough](athenaeum-app/docs/production.md) · [Release checks](https://github.com/genuine-tech/Athenaeum/actions/workflows/verify-production.yml)
+[Open Athenaeum](https://athenaeum-campus.vercel.app) · [Deployment guide and demo walkthrough](athenaeum-app/docs/production.md) · [Release checks](https://github.com/genuine-tech/Athenaeum/actions/workflows/verify-production.yml)
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.3_App_Router-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react)](https://react.dev/)
