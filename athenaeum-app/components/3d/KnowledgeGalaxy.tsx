@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
-import { ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from "lucide-react";
 import * as THREE from "three";
 import WebGL from "three/examples/jsm/capabilities/WebGL.js";
 import s from "./galaxy.module.css";
@@ -36,8 +36,11 @@ function starField() {
   const positions: number[] = [],
     colors: number[] = [],
     sizes: number[] = [];
-  const warm = new THREE.Color("#ff994b"),
-    cool = new THREE.Color("#809fff");
+  const warm = new THREE.Color("#ffad60"),
+    cool = new THREE.Color("#81baff"),
+    ivory = new THREE.Color("#fff6da"),
+    violet = new THREE.Color("#ac93ff"),
+    color = new THREE.Color();
   function star(
     x: number,
     y: number,
@@ -56,30 +59,34 @@ function starField() {
       2.45 * Math.log(1 + r) +
       scatter() * (random() < 0.78 ? 0.42 : 1.6);
     const spread = 0.065 + r * 0.058;
-    const color = warm
-      .clone()
+    color.copy(warm)
       .lerp(cool, THREE.MathUtils.smoothstep(r + scatter(), 1.1, 4))
-      .lerp(new THREE.Color("#fff6da"), random() ** 4);
+      .lerp(violet, 0.45 * THREE.MathUtils.smoothstep(r, 2.6, 4.6))
+      .lerp(ivory, random() ** 4);
     const x = r * Math.cos(theta) + scatter() * spread;
     const y = r * Math.sin(theta) + scatter() * spread;
     const z = scatter() * (0.28 + 0.65 * Math.exp(-r * 2));
-    star(x, y, z, color, 0.014 + random() ** 5 * 0.095);
+    // Leave space between the arms and taper the outer rim.
+    const intensity = 1 - 0.92 * THREE.MathUtils.smoothstep(r, 3.55, 4.65);
+    star(x, y, z, color.multiplyScalar(intensity), 0.014 + random() ** 5 * 0.095);
     // Diffuse dust traces the arms without a second render pass.
-    if (i % 7 === 0) star(x, y, z, color.clone().multiplyScalar(0.09), 0.55);
+    if (i % 7 === 0) star(x, y, z, color.multiplyScalar(0.075), 0.55);
   }
+  // Keep distant stars stationary while the disc rotates.
+  star(0, 0, 0, warm, 3.6);
+  star(0, 0, 0, warm, 1.6);
+  star(0, 0, 0, ivory, 0.64);
+  const disc = [positions, colors, sizes].map(a => new Float32Array(a));
+  positions.length = colors.length = sizes.length = 0;
   for (let i = 0; i < 1300; i++)
     star(
       scatter() * 11,
       scatter() * 11,
       random() * 6 - 4,
-      cool.clone().lerp(warm, random()),
+      color.copy(cool).lerp(ivory, random()).multiplyScalar(0.65),
       0.018 + random() ** 8 * 0.075,
     );
-  // Broad, overlapping sprites form the luminous central bulge.
-  star(0, 0, 0, warm, 3.6);
-  star(0, 0, 0, warm, 1.6);
-  star(0, 0, 0, new THREE.Color("#fff3cb"), 0.64);
-  return [positions, colors, sizes].map((a) => new Float32Array(a));
+  return { disc, sky: [positions, colors, sizes].map(a => new Float32Array(a)) };
 }
 
 const vertexShader = `
@@ -102,8 +109,7 @@ const fragmentShader = `
    gl_FragColor=vec4(light,glow * (1.-smoothstep(.75,1.,d)));
  }`;
 
-function Spiral({ moving }: { moving: boolean }) {
-  const stars = useMemo(() => starField(), []);
+function StarLayer({ stars, moving }: { stars: Float32Array[]; moving: boolean }) {
   const cloud = useRef<THREE.Points>(null);
   const pixels = useThree((state) => state.size.height * state.viewport.dpr);
   const uniforms = useMemo(() => ({ pixels: { value: pixels } }), [pixels]);
@@ -130,31 +136,71 @@ function Spiral({ moving }: { moving: boolean }) {
   );
 }
 
-class SkyBoundary extends Component<{ children: ReactNode }> {
+function SubjectOrbit({ angle, moving }: { angle: number; moving: boolean }) {
+  const orbit = useRef<THREE.Group>(null);
+  const [start] = useState(angle);
+  useFrame((_, delta) => {
+    if (!orbit.current) return;
+    const rotation = orbit.current.rotation;
+    // Take the shorter arc, including the wrap between the last and first stars.
+    const difference = angle - rotation.z;
+    const turn = Math.atan2(Math.sin(difference), Math.cos(difference));
+    rotation.z = moving && Math.abs(turn) > 0.001
+      ? THREE.MathUtils.damp(rotation.z, rotation.z + turn, 18, Math.min(delta, 0.05))
+      : angle;
+  });
+  return (
+    <group ref={orbit} rotation={[0, 0, start]}>
+      <mesh>
+        <ringGeometry args={[3.31, 3.33, 192]} />
+        <meshBasicMaterial color="#ffdbac" opacity={0.32} transparent depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh rotation={[0, 0, -0.48]}>
+        <ringGeometry args={[3.294, 3.346, 40, 1, 0, 0.48]} />
+        <meshBasicMaterial color="#ffb56d" opacity={0.9} transparent depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  );
+}
+
+class SkyBoundary extends Component<{ children: ReactNode; fallback: ReactNode; onFail: () => void }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  componentDidCatch() {
+    this.props.onFail();
+  }
   render() {
-    return this.state.failed ? (
-      <p role="status">
-        3D is unavailable here. Choose a subject below to explore the Vault.
-      </p>
-    ) : (
-      this.props.children
-    );
+    return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
 
-export default function KnowledgeGalaxy() {
-  const [supported] = useState(() => WebGL.isWebGL2Available());
-  const [selected, select] = useState(0);
+export default function KnowledgeGalaxy({ selected, onSelect: select }: {
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  const [supported, setSupported] = useState(() => WebGL.isWebGL2Available());
+  const stars = useMemo(() => supported ? starField() : null, [supported]);
   const [playing, play] = useState(
     () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const [visible, show] = useState(true);
   const panel = useRef<HTMLElement>(null);
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    // A delayed module load shouldn't interrupt someone who moved on to search.
+    if (!document.activeElement?.matches('[aria-controls="sky"]')) return;
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  useEffect(() => {
+    const element = canvas.current;
+    const useFlatMap = () => setSupported(false);
+    element?.addEventListener("webglcontextlost", useFlatMap);
+    return () => element?.removeEventListener("webglcontextlost", useFlatMap);
+  }, [supported]);
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const pauseIfReduced = () => {
@@ -178,8 +224,21 @@ export default function KnowledgeGalaxy() {
   }, []);
   const subject = topics[selected].name;
   const moving = playing && visible;
+  const flatMap = (
+    <div className={s.flatMap} role="group" aria-label="Subject map">
+      {topics.map(({ name, angle, label }, index) => (
+        <button key={name} type="button" className={s.star}
+          style={{ left: 50 + 35 * Math.cos(angle) + "%", top: 50 - 34 * Math.sin(angle) + "%" }}
+          aria-label={name} title={name} aria-pressed={selected === index}
+          onClick={() => select(index)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <section ref={panel} className={s.panel} aria-label="Knowledge galaxy">
+    <section ref={panel} className={s.panel} aria-label="Knowledge galaxy"
+      tabIndex={-1}>
       <div className={s.toolbar}>
         <strong>Knowledge galaxy</strong>
         {supported && (
@@ -201,18 +260,21 @@ export default function KnowledgeGalaxy() {
           </>
         )}
       </div>
-      {supported ? (
-        <>
-          <div className={s.sky}>
-            <SkyBoundary>
+      <div className={s.sky}>
+        {stars ? (
+            <SkyBoundary fallback={flatMap} onFail={() => setSupported(false)}>
               <Canvas
+                ref={canvas}
+                fallback={flatMap}
                 dpr={[1, 1.75]}
                 frameloop={moving ? "always" : "demand"}
                 camera={{ position: [0, 0, 12], fov: 46 }}
                 gl={{ alpha: true, antialias: false }}
               >
+                <StarLayer stars={stars.sky} moving={false} />
                 <group rotation={[0.64, 0, 0.32, "ZXY"]}>
-                  <Spiral moving={moving} />
+                  <StarLayer stars={stars.disc} moving={moving} />
+                  <SubjectOrbit angle={topics[selected].angle} moving={moving} />
                   {topics.map(({ name, label, angle }, i) => (
                     <Html
                       key={name}
@@ -248,15 +310,21 @@ export default function KnowledgeGalaxy() {
                 />
               </Canvas>
             </SkyBoundary>
-          </div>
-          <p className={s.hint}>Drag to rotate · Select a star to explore</p>
-        </>
-      ) : (
-        <p className={s.hint} role="status">
-          3D is unavailable here. Choose a subject below to search the Vault.
-        </p>
-      )}
+        ) : flatMap}
+      </div>
+      <p className={s.current} role="status">
+        <span>{String(selected + 1).padStart(2, "0")} / {String(topics.length).padStart(2, "0")}</span>
+        {subject}
+      </p>
+      <p className={s.hint}>
+        {supported ? "Drag to rotate · Select a star to explore" : "2D view · Select a star to explore"}
+      </p>
       <div className={s.footer}>
+        <div className={s.picker}>
+        <button type="button" aria-label="Previous subject"
+          onClick={() => select((selected + topics.length - 1) % topics.length)}>
+          <ChevronLeft aria-hidden="true" />
+        </button>
         <select
           aria-label="Galaxy subject"
           value={selected}
@@ -268,8 +336,13 @@ export default function KnowledgeGalaxy() {
             </option>
           ))}
         </select>
-        <Link href={"/browse?search=" + encodeURIComponent(subject)}>
-          Search Vault <ArrowRight />
+        <button type="button" aria-label="Next subject"
+          onClick={() => select((selected + 1) % topics.length)}>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        </div>
+        <Link href={"/browse?search=" + encodeURIComponent(subject)} aria-label={`Search Vault for ${subject}`}>
+          Search Vault <ArrowRight aria-hidden="true" />
         </Link>
       </div>
     </section>

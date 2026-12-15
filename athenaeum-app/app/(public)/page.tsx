@@ -1,26 +1,27 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import dynamic from "next/dynamic";
 import {
   ArrowRight,
+  ArrowUp,
+  Landmark,
+  Search,
   ArrowUpRight,
   Orbit,
   Sparkles,
   BookOpen,
 } from "lucide-react";
 import { campus } from "@/components/ui/TopNavbar";
+import { resourceFormats } from "@/lib/resource-formats";
 import s from "./home.module.css";
 
-const Galaxy = dynamic(() => import("@/components/3d/KnowledgeGalaxy"), {
-  ssr: false,
-  loading: () => <p role="status">Loading the galaxy…</p>,
-});
+type GalaxyView = typeof import("@/components/3d/KnowledgeGalaxy").default;
 
 const demoQueries = [
   {
     id: "ml",
+    star: 0,
     title: "Supervised Learning",
     query: "How do I calculate precision and recall from a confusion matrix?",
     answer:
@@ -31,6 +32,7 @@ const demoQueries = [
   },
   {
     id: "dbms",
+    star: 3,
     title: "B+ Tree Indexing",
     query: "Why are B+ Trees preferred over B-Trees for database indexing?",
     answer:
@@ -41,6 +43,7 @@ const demoQueries = [
   },
   {
     id: "os",
+    star: 4,
     title: "Deadlock Conditions",
     query: "What are Coffman's four necessary conditions for deadlock?",
     answer:
@@ -53,37 +56,88 @@ const demoQueries = [
 
 export default function LandingPage() {
   const [active, setActive] = useState(0);
-  const [galaxy, setGalaxy] = useState(false);
+  const [Galaxy, setGalaxy] = useState<GalaxyView | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const request = useRef(0);
+  const launch = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const [subject, setSubject] = useState(0);
+  function chooseSubject(index: number) {
+    setSubject(index);
+    const demo = demoQueries.findIndex(item => item.star === index);
+    if (demo >= 0) setActive(demo);
+  }
+
+  async function openGalaxy(button: HTMLButtonElement, star?: number) {
+    const ticket = ++request.current;
+    trigger.current = button;
+    setFailed(false);
+    setLoading(true);
+    launch.current?.focus({ preventScroll: true });
+    try {
+      const view = await import("@/components/3d/KnowledgeGalaxy");
+      if (request.current !== ticket) return;
+      if (star !== undefined) chooseSubject(star);
+      setGalaxy(() => view.default);
+    } catch {
+      if (request.current === ticket) setFailed(true);
+    } finally {
+      if (request.current === ticket) setLoading(false);
+    }
+  }
+
+  function closeGalaxy() {
+    const ticket = ++request.current;
+    setLoading(false);
+    setGalaxy(null);
+    requestAnimationFrame(() => {
+      if (request.current !== ticket) return;
+      const button = trigger.current ?? launch.current;
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   const example = demoQueries[active];
   return (
     <div className={s.home}>
       <main id="main" tabIndex={-1}>
-        <section className={s.hero}>
-          <div>
+        <section className={s.hero} aria-labelledby="welcome">
+          <div className={s.intro}>
             <p className={s.label}>Campus knowledge library</p>
-            <h1>
-              Your college,
-              <br />
+            <h1 id="welcome">
+              Your college,<br />
               <em>in one library.</em>
             </h1>
             <p className={s.lead}>
-              Find lecture notes, past papers and syllabi. Ask Copilot a
-              question and follow its citations back to your course material.
+              Search your course materials or <Link href="/chat">ask Copilot</Link> a
+              question and go straight to the source.
             </p>
-            <div className={s.actions}>
-              <Link href="/browse">
-                Explore the Vault <ArrowRight />
-              </Link>
-              <Link href="/chat">
-                <Sparkles /> Ask Copilot
-              </Link>
-            </div>
+            <form className={s.search} role="search" action="/browse">
+              <Search aria-hidden="true" />
+              <input type="search" name="search" aria-label="Search the Resource Vault"
+                placeholder="Search course materials…" />
+              <button type="submit" aria-label="Search the Vault">
+                <span>Search</span><ArrowRight aria-hidden="true" />
+              </button>
+            </form>
+            <nav className={s.formats} aria-label="Browse by format">
+              {resourceFormats.slice(0, 3).map(([key, label]) => (
+                <Link key={key} href={`/browse?type=${key}`}>{label}</Link>
+              ))}
+              <Link href="/browse">All resources <ArrowUpRight aria-hidden="true" /></Link>
+            </nav>
           </div>
-          <figure className={s.art}>
-            <div>
-              {galaxy ? (
-                <Galaxy />
-              ) : (
+          <figure className={s.art} aria-label="Explore subjects"
+            onKeyDown={event => {
+              if (event.key === "Escape" && !event.defaultPrevented && (Galaxy || loading)) {
+                event.preventDefault();
+                closeGalaxy();
+              }
+            }}>
+            <div id="sky" aria-busy={loading}>
+              <div className={s.atlas} hidden={!!Galaxy} inert={loading}>
                 <Image
                   src="/athenaeum.webp"
                   alt=""
@@ -92,44 +146,57 @@ export default function LandingPage() {
                   sizes="(max-width: 520px) 89vw, (max-width: 760px) 460px, (max-width: 1326px) 44vw, 590px"
                   preload
                 />
-              )}
+                {demoQueries.map(item => (
+                  <button key={item.id} className={s.marker} data-topic={item.id}
+                    aria-label={`Explore ${item.tag} in the galaxy`}
+                    onClick={event => openGalaxy(event.currentTarget, item.star)}>
+                    <span aria-hidden="true" />{item.tag}
+                  </button>
+                ))}
+              </div>
+              {Galaxy && <Galaxy selected={subject} onSelect={chooseSubject} />}
             </div>
-            <button aria-pressed={galaxy} onClick={() => setGalaxy(!galaxy)}>
-              <Orbit />
-              {galaxy ? "Return to illustration" : "Explore 3D galaxy"}
+            <button ref={launch} aria-controls="sky" aria-expanded={!!Galaxy}
+              onClick={event => {
+                if (Galaxy || loading) closeGalaxy();
+                else void openGalaxy(event.currentTarget);
+              }}>
+              <Orbit aria-hidden="true" />
+              {Galaxy ? "Return to illustration" : loading ? "Cancel loading" : failed ? "Retry galaxy" : "Explore 3D galaxy"}
             </button>
+            <span className="sr-only" role="status">{loading ? "Loading the galaxy…" : ""}</span>
+            {failed && <p className={s.loadError} role="alert">The galaxy couldn’t load. You can still search the library above.</p>}
           </figure>
         </section>
-        <section className={s.demo}>
+        <section className={s.demo} aria-labelledby="demo">
           <div>
             <p className={s.label}>Copilot demo</p>
-            <h2>Ask your notes.</h2>
-            <p>
-              Choose a sample topic to see how an answer links to its source.
-            </p>
-            <div className={s.topics}>
+            <h2 id="demo">Ask your notes.</h2>
+            <p className={s.hint}>Pick a topic to see a sample answer and its source.</p>
+            <div className={s.topics} role="group" aria-label="Sample topics">
               {demoQueries.map((q, i) => (
-                <button
-                  key={q.id}
-                  aria-pressed={i === active}
-                  onClick={() => setActive(i)}
-                >
+                <button key={q.id} aria-pressed={i === active} onClick={() => chooseSubject(q.star)}>
+                  <span aria-hidden="true">0{i + 1}</span>
                   {q.tag}
+                  <ArrowRight aria-hidden="true" />
                 </button>
               ))}
             </div>
+            <Link className={s.chat} href="/chat">
+              Ask your own question <ArrowUpRight aria-hidden="true" />
+            </Link>
           </div>
           <article aria-live="polite" aria-atomic="true">
-            <h3>{example.query}</h3>
-            <p>
-              <Sparkles aria-hidden="true" />
-              {example.answer}
-            </p>
-            <Link href={"/resources/" + example.citationId}>
-              <BookOpen />
-              {example.citation}
-              <ArrowUpRight />
-            </Link>
+            <div key={example.id} className={s.answer}>
+              <p className={s.caption}><Sparkles aria-hidden="true" />{example.title}</p>
+              <h3>{example.query}</h3>
+              <p>{example.answer}</p>
+              <Link href={"/resources/" + example.citationId}>
+                <BookOpen aria-hidden="true" />
+                <span><small>Source</small>{example.citation}</span>
+                <ArrowUpRight aria-hidden="true" />
+              </Link>
+            </div>
           </article>
         </section>
         <section id="campus" className={s.campus}>
@@ -138,13 +205,17 @@ export default function LandingPage() {
           <div>
             {campus.map(({ href, name, icon: Icon }) => (
               <Link href={href} key={href}>
-                <Icon />
+                <Icon aria-hidden="true" />
                 {name}
-                <ArrowUpRight />
+                <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}
           </div>
         </section>
+        <footer className={s.footer}>
+          <span><Landmark aria-hidden="true" /> Athenaeum</span>
+          <a href="#main">Back to top <ArrowUp aria-hidden="true" /></a>
+        </footer>
       </main>
     </div>
   );
