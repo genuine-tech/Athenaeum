@@ -13,7 +13,7 @@ The target is the enhanced academic resource platform in the [build specificatio
 | 7. Frontend consistency | Complete | Review primary student and staff journeys, typography, themes, navigation and empty states |
 | 8. Accessibility and performance | Complete | Keyboard, screen reader, reduced motion, mobile and load checks on the main journeys |
 | 9. Release testing | Complete | Automated end-to-end checks on a fresh deployment, permissions, errors and backup recovery |
-| 10. Deployment and handoff | Open | Verify deployed URL, environment, migration order, operating instructions and demo walkthrough |
+| 10. Deployment and handoff | Deployed, checks pending | Verify deployed URL, environment, migration order, operating instructions and demo walkthrough |
 
 ## Scope and dependencies
 
@@ -118,4 +118,14 @@ A temporary student uploaded real synthetic DOCX, PPTX, PNG and JPEG files throu
 
 An isolated PGlite restore recovered indexed passages removed after the snapshot and retained role restrictions. No hosted project was restored. Browser checks used simulated staff and email sessions.
 
-Nine phases are complete. Deployment and handoff remain. Verify the hosted origin, environment, real staff access, email redirects and delivery, recovery arrangements, screen reader and device behavior before claiming production readiness.
+## Phase 10 · Production deployment · 14 December 2026
+
+[Athenaeum is deployed](https://athenaeum-genuine-tech.vercel.app) on Vercel. The first successful production build used the application at `bb590ba`. The [handoff guide](athenaeum-app/docs/production.md) covers environment setup, migration order, exact authentication redirects, release verification, rollback and a demo.
+
+Public checks confirmed readiness, 30 published resources across five subjects, guest views for campus records, placement and attendance, and access to the Dijkstra resource. Semantic search ranked that lesson first among 20 distinct results with excerpts and no keyword fallback. Empty search returned 400. Guest requests for academic records, hall tickets, fee statements, inventory and profile activity returned 401.
+
+The live form is capped at 4 MiB for multipart uploads. The 25 MiB self-hosted limit still applies to processing stored documents. The Phase 9 live upload and private-document tests used a local server connected to Supabase. They do not certify the hosted upload pipeline.
+
+The [GitHub-hosted production run](https://github.com/genuine-tech/Athenaeum/actions/runs/49244154595) passed readiness and response headers, signed-out checks, semantic ranking and all eight release groups against the production origin. Linux passed 110 isolated tests. The two Windows-only tests [passed on a separate hosted runner](https://github.com/genuine-tech/Athenaeum/actions/runs/49244297895). The browser tests exercise the live deployment with intercepted authentication, staff records and private-document responses. These results do not verify delivery to a real inbox or a live faculty session.
+
+Pending sign-off includes confirming both production redirect entries, email delivery and sign-in with authorized student and staff accounts, hosted document and upload behavior, real-device accessibility and hosted recovery arrangements.

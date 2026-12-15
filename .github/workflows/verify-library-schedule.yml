@@ -1,0 +1,27 @@
+name: Verify Windows library scheduler
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-library-schedule.yml"
+      - "athenaeum-app/scripts/library-schedule.ps1"
+      - "athenaeum-app/tests/library-schedule.test.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  schedule:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+      - name: Test mocked task status and upgrade handling
+        working-directory: athenaeum-app
+        run: node --test tests/library-schedule.test.mjs
