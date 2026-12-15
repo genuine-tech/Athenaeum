@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +9,14 @@ import {
   Check,
   Copy,
   FileText,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  ChevronDown,
+  ChevronRight,
+  Type,
+  Search,
   Layers,
   NotebookPen,
   RotateCw,
@@ -15,7 +25,7 @@ import {
 } from "lucide-react";
 import { readAid, type Question, type Card, type Aid, type Kind } from "@/lib/study-aid";
 import type { Resource } from "../../browse/resource";
-import { FilePreview } from "../../browse/ResourcePresentation";
+import { Cover, FilePreview, fileInfo, titleOf } from "../../browse/ResourcePresentation";
 import s from "./detail.module.css";
 
 export function CopyButton({
@@ -76,9 +86,13 @@ export function CopyButton({
     </>
   );
 }
+const Guide = dynamic(() => import("../../chat/FormattedAnswer"), {
+  loading: () => <p role="status">Formatting study guide…</p>,
+});
+
 const sections = [
   ["overview", "Overview", BookOpen],
-  ["file", "Document", FileText],
+  ["document", "Document", FileText],
   ["summary", "Study guide", Sparkles],
   ["quiz", "Quiz", NotebookPen],
   ["flashcards", "Flashcards", Layers],
@@ -111,6 +125,7 @@ function Quiz({ questions }: { questions: Question[] }) {
   const answered = Object.keys(answers).length;
   const top = useRef<HTMLHeadingElement>(null);
   const [reviewOnly, setReviewOnly] = useState(false);
+  const fields = useRef<(HTMLFieldSetElement | null)[]>([]);
   const total = questions.length;
   const progress = graded ? score : answered;
   return (
@@ -125,6 +140,34 @@ function Quiz({ questions }: { questions: Question[] }) {
       </div>
       <progress className={s.progress} value={progress} max={total}
         aria-label={graded ? "Correct answers" : "Questions answered"} />
+      <div className={s.jump} role="group" aria-label="Go to question">
+        {questions.map((q, i) => {
+          const correct = answers[i] === q.correct;
+          if (reviewOnly && correct) return null;
+          const status = graded ? (correct ? "Correct" : "Missed")
+            : answers[i] ? "Answered" : "Unanswered";
+          return (
+            <button
+              key={i}
+              data-status={status}
+              title={status}
+              aria-label={`Question ${i + 1}, ${status.toLowerCase()}`}
+              onClick={() => {
+                const field = fields.current[i];
+                if (!field) return;
+                const target = field.querySelector<HTMLInputElement>("input:checked")
+                  ?? field.querySelector<HTMLInputElement>("input");
+                if (graded || !target) field.focus({ preventScroll: true });
+                else target.focus({ preventScroll: true });
+                field.scrollIntoView({ block: "start" });
+              }}
+            >
+              {i + 1}
+              {status === "Missed" ? <Minus /> : status !== "Unanswered" && <Check />}
+            </button>
+          );
+        })}
+      </div>
       {graded && score < total && (
         <button aria-pressed={reviewOnly} onClick={() => setReviewOnly(!reviewOnly)}>
           {reviewOnly ? "Show all questions" : `Review missed questions (${total - score})`}
@@ -132,6 +175,7 @@ function Quiz({ questions }: { questions: Question[] }) {
       )}
       {questions.map((q, i) => (
         <fieldset className={s.question} key={i} disabled={graded}
+          tabIndex={-1} ref={el => { fields.current[i] = el; }}
           hidden={reviewOnly && answers[i] === q.correct}>
           <legend>
             {i + 1}. {q.question}
@@ -222,7 +266,7 @@ function Deck({ cards }: { cards: Card[] }) {
         <small>
           {back ? "Answer" : "Question"} · {index + 1} of {total}
         </small>
-        <span aria-live="polite">
+        <span aria-live="polite" key={current + ":" + back}>
           {back ? cards[current].back : cards[current].front}
         </span>
         <small>
@@ -252,11 +296,70 @@ function Deck({ cards }: { cards: Card[] }) {
   );
 }
 
-export function StudyDesk({ resource: r, initialDocument }: {
+function DocumentReader({ resource }: { resource: Resource }) {
+  const { format, url } = fileInfo(resource);
+  const image = !!url && ["PNG", "JPG", "WEBP"].includes(format);
+  const [zoom, setZoom] = useState(100);
+  const frame = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ x: number; y: number } | null>(null);
+
+  function magnify(value: number) {
+    const el = frame.current;
+    if (!el || value === zoom) return;
+    anchor.current = {
+      x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth,
+      y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight,
+    };
+    setZoom(value);
+  }
+
+  useLayoutEffect(() => {
+    const el = frame.current;
+    const point = anchor.current;
+    if (!el || !point) return;
+    el.scrollLeft = point.x * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = point.y * el.scrollHeight - el.clientHeight / 2;
+    anchor.current = null;
+  }, [zoom]);
+
+  return (
+    <div className={s.document}>
+      <div className={s.documentHeading}>
+        <h2>Original document</h2>
+        {image && (
+          <div className={s.stepper} role="group" aria-label="Image zoom">
+            <button aria-label="Zoom out" disabled={zoom <= 100} onClick={() => magnify(zoom - 25)}><Minus /></button>
+            <output aria-label="Zoom level">{zoom}%</output>
+            <button aria-label="Zoom in" disabled={zoom >= 300} onClick={() => magnify(zoom + 25)}><Plus /></button>
+            <button disabled={zoom === 100} onClick={() => magnify(100)}>Fit width</button>
+          </div>
+        )}
+      </div>
+      {image ? (
+        <div ref={frame} className={s.imageFrame} tabIndex={0} role="region"
+          aria-label="Scrollable document image" style={{ "--image-width": zoom + "%" } as React.CSSProperties}>
+          <FilePreview resource={resource} />
+        </div>
+      ) : <FilePreview resource={resource} />}
+    </div>
+  );
+}
+
+export function StudyDesk({ resource: r, tab }: {
   resource: Resource;
-  initialDocument: boolean;
+  tab: string | null;
 }) {
-  const [active, setActive] = useState<Section>(initialDocument ? "file" : "overview");
+  const [active, label] = sections.find(([key]) => key === tab) ?? sections[0];
+  const [focus, setFocus] = useState(false);
+  const [size, resize] = useState(17);
+  const [serif, setSerif] = useState(false);
+  const [spacious, setSpacious] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [visitedDocument, setVisitedDocument] = useState(active === "document");
+  const readable = active === "overview" || active === "summary";
+  const desk = useRef<HTMLDivElement>(null);
+  const focusButton = useRef<HTMLButtonElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [aids, setAids] = useState<
     Partial<Record<Kind, Aid | "loading" | "error" | "empty">>
   >({});
@@ -268,7 +371,7 @@ export function StudyDesk({ resource: r, initialDocument }: {
       pending.clear();
     };
   }, []);
-  async function load(kind: Kind) {
+  const load = useCallback(async (kind: Kind) => {
     if (requests.current.has(kind)) return;
     const controller = new AbortController();
     requests.current.set(kind, controller);
@@ -294,35 +397,116 @@ export function StudyDesk({ resource: r, initialDocument }: {
       if (!parsed) throw Error();
       setAids((prev) => ({ ...prev, [kind]: parsed }));
     } catch {
-      if (requests.current.has(kind))
+      if (requests.current.get(kind) === controller)
         setAids((prev) => ({ ...prev, [kind]: "error" }));
     } finally {
       clearTimeout(timeout);
-      requests.current.delete(kind);
+      if (requests.current.get(kind) === controller) requests.current.delete(kind);
     }
-  }
+  }, [r.id]);
+
+  useEffect(() => {
+    if (active === "overview" || active === "document" || aids[active]) return;
+    const timer = window.setTimeout(() => {
+      if (r.status === "ready") void load(active);
+      else setAids(prev => ({ ...prev, [active]: "empty" }));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [active, aids, load, r.status]);
+
+  useEffect(() => {
+    if (!focus && !settings) return;
+    function exit(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (settings) {
+        setSettings(false);
+        settingsButton.current?.focus();
+      } else {
+        setFocus(false);
+        focusButton.current?.focus({ preventScroll: true });
+      }
+    }
+    document.addEventListener("keydown", exit);
+    return () => document.removeEventListener("keydown", exit);
+  }, [focus, settings]);
+
   function choose(next: Section) {
-    setActive(next);
-    if (next === "overview" || next === "file" || aids[next]) return;
-    if (r.status !== "ready") setAids(prev => ({ ...prev, [next]: "empty" }));
-    else void load(next);
+    setSettings(false);
+    if (next === "document") setVisitedDocument(true);
+    const url = new URL(location.href);
+    if (next === "overview") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    window.history.replaceState(null, "", url);
+    desk.current?.scrollIntoView({ block: "start" });
   }
   const tags = [...new Set(r.ai_tags?.filter(Boolean))];
   return (
-    <>
+    <div className={s.desk} ref={desk} data-focus={focus}>
       <div className={s.tabs} role="group" aria-label="Reading and study tools">
+        <Cover resource={r} />
         {sections.map(([key, label, Icon]) => (
           <button
             key={key}
             aria-pressed={active === key}
             onClick={() => choose(key)}
           >
-            <Icon />
+            <Icon aria-hidden="true" />
             {label}
+            <ChevronRight aria-hidden="true" />
           </button>
         ))}
       </div>
-      <section className={s.paper}>
+      <section className={s.paper} aria-label={label} data-serif={serif} data-spacious={spacious}
+        style={{ "--reading-size": size + "px" } as React.CSSProperties}>
+        <div className={s.toolbar}>
+        <div className={s.readerTools}>
+          {focus ? (
+            <label className={s.sectionPicker}>
+              <select aria-label="Study section" value={active}
+                onChange={event => choose(event.currentTarget.value as Section)}>
+                {sections.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </label>
+          ) : <span>Study desk</span>}
+          {readable && (
+            <button ref={settingsButton} type="button" aria-label="Reading settings"
+              title="Reading settings" aria-expanded={settings} aria-controls="reading-settings"
+              onClick={() => setSettings(!settings)}>
+              <Type aria-hidden="true" /><span className={s.settingLabel}>Reading settings</span>
+            </button>
+          )}
+          <button
+            ref={focusButton}
+            onClick={() => {
+              setSettings(false);
+              setFocus(!focus);
+              requestAnimationFrame(() => desk.current?.scrollIntoView({ block: "start" }));
+            }}
+            aria-pressed={focus}
+            title={focus ? "Exit focus (Escape)" : "Hide the header and study tools"}
+          >
+            {focus ? <Minimize2 /> : <Maximize2 />}
+            {focus ? "Exit focus" : "Focus"}
+          </button>
+        </div>
+        {readable && (
+          <div id="reading-settings" className={s.preferences} hidden={!settings}
+            role="group" aria-label="Reading settings">
+            <div className={s.stepper} role="group" aria-label="Reading text size">
+              <button aria-label="Decrease text size" disabled={size <= 15} onClick={() => resize(size - 2)}><Minus /></button>
+              <output aria-label="Text size">{size}px</output>
+              <button aria-label="Increase text size" disabled={size >= 25} onClick={() => resize(size + 2)}><Plus /></button>
+            </div>
+            <button aria-pressed={serif} onClick={() => setSerif(!serif)}>Serif text</button>
+            <button aria-pressed={spacious} onClick={() => setSpacious(!spacious)}>Extra spacing</button>
+            <button onClick={() => { resize(17); setSerif(false); setSpacious(false); }}>
+              <RotateCw aria-hidden="true" /> Reset
+            </button>
+          </div>
+        )}
+        </div>
+        {focus && <p className={s.readingTitle}>{titleOf(r)}</p>}
         {active === "overview" && (
           <>
             <h2>At a glance</h2>
@@ -334,7 +518,7 @@ export function StudyDesk({ resource: r, initialDocument }: {
             ) : (
               <p>
                 No overview is available yet. Open the document or select a
-                study tool above.
+                study tool.
               </p>
             )}
             {tags.length > 0 && (
@@ -342,18 +526,21 @@ export function StudyDesk({ resource: r, initialDocument }: {
                 <h3>Topics</h3>
                 <ul>
                   {tags.map((tag) => (
-                    <li key={tag}>{tag}</li>
+                    <li key={tag}>
+                      <Link href={"/browse?search=" + encodeURIComponent(tag)} aria-label={"Find " + tag + " in the Vault"}>
+                        <Search aria-hidden="true" />{tag}
+                      </Link>
+                    </li>
                   ))}
                 </ul>
               </>
             )}
           </>
         )}
-        {active === "file" && (
-          <>
-            <h2>Original document</h2>
-            <FilePreview resource={r} />
-          </>
+        {(visitedDocument || active === "document") && (
+          <div hidden={active !== "document"}>
+            <DocumentReader resource={r} />
+          </div>
         )}
         {(["summary", "quiz", "flashcards"] as const).map((kind) => {
           const aid = aids[kind];
@@ -385,7 +572,9 @@ export function StudyDesk({ resource: r, initialDocument }: {
                     <h2>Study guide</h2>
                     <CopyButton label="Copy guide" text={aid.text} />
                   </div>
-                  <Prose text={aid.text} />
+                  <div className={s.guide}>
+                    <Guide text={aid.text} sources={[]} />
+                  </div>
                 </>
               ) : aid.kind === "quiz" ? (
                 <Quiz questions={aid.questions} />
@@ -396,6 +585,6 @@ export function StudyDesk({ resource: r, initialDocument }: {
           );
         })}
       </section>
-    </>
+    </div>
   );
 }

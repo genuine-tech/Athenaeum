@@ -20,7 +20,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { resourceHref, vaultHref } from "@/lib/vault-navigation";
 import type { Resource } from "../../browse/resource";
 import {
-  Cover,
+  coverFor,
   copilot,
   dateLabel,
   fileInfo,
@@ -57,7 +57,7 @@ function Reader({ id }: { id: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const backHref = vaultHref(params);
-  const initialDocument = params.get("tab") === "document";
+  const tab = params.get("tab");
   const [resource, setResource] = useState<Detail | null>(null);
   const [failure, fail] = useState("");
   const [attempt, reload] = useState(0);
@@ -224,7 +224,12 @@ function Reader({ id }: { id: string }) {
         <CopyButton
           label="Copy link"
           icon={Copy}
-          text={() => new URL(resourceHref(id), location.origin).href}
+          text={() => {
+            const link = new URL(resourceHref(id), location.origin);
+            if (tab && ["document", "summary", "quiz", "flashcards"].includes(tab))
+              link.searchParams.set("tab", tab);
+            return link.href;
+          }}
         />
       </nav>
       <div className={s.layout}>
@@ -232,6 +237,7 @@ function Reader({ id }: { id: string }) {
           <p className={s.eyebrow}>{subjectOf(r)}</p>
           <h1>{titleOf(r)}</h1>
           <div className={s.byline}>
+            <span>{coverFor(r.resource_type).label}</span>
             {r.profiles?.full_name && <span>By {r.profiles.full_name}</span>}
             {dateLabel(r.created_at) && (
               <time dateTime={r.created_at}>{dateLabel(r.created_at)}</time>
@@ -243,28 +249,25 @@ function Reader({ id }: { id: string }) {
               </span>
             )}
           </div>
-          <div className={s.actions}>
-            {url && (
-              <a
-                className={s.primary}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open {format || "original file"} <ArrowUpRight />
-              </a>
-            )}
-            <Link prefetch={false} href={copilot(r)}>
-              <Sparkles />
-              Ask Copilot
-            </Link>
-          </div>
         </div>
-        <div className={s.desk}>
-          <StudyDesk key={String(initialDocument)} resource={r} initialDocument={initialDocument} />
+        <div className={s.actions}>
+          {url && (
+            <a
+              className={s.primary}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open {format || "original file"} <ArrowUpRight />
+            </a>
+          )}
+          <Link prefetch={false} href={copilot(r)}>
+            <Sparkles />
+            Ask Copilot
+          </Link>
         </div>
+        <StudyDesk resource={r} tab={tab} />
         <aside className={s.side} aria-label="Resource information">
-          <Cover resource={r} />
           <div className={s.info}>
             <h2>Resource details</h2>
             <dl>
