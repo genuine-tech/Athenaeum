@@ -1,3 +1,4 @@
+import { readVaultSort } from "@/lib/vault-sort";
 import { resourceFormats } from "@/lib/resource-formats";
 import { uploadSubjectId } from "@/lib/upload-subject";
 import {
@@ -34,6 +35,8 @@ export function vaultQuery(params: Params) {
   if (type) query.set("type", type);
   if (ai) query.set("mode", "ai");
   if (view !== "grid") query.set("view", view);
+  const sort = readVaultSort(params);
+  if (sort !== "default") query.set("sort", sort);
   return query;
 }
 
